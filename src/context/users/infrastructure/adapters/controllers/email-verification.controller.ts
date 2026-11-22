@@ -4,13 +4,13 @@ import { Throttle } from '@nestjs/throttler';
 import {
   VERIFY_EMAIL_USECASE,
   VerifyEmailUseCase,
-  VerifyEmailParams,
 } from 'src/context/users/domain/ports/in/verify-email.usecase';
 import {
   RESEND_VERIFICATION_USECASE,
   ResendVerificationUseCase,
-  ResendVerificationParams,
 } from 'src/context/users/domain/ports/in/resend-verification.usecase';
+import { VerifyEmailDto } from '../dtos/verify-email.dto';
+import { ResendVerificationDto } from '../dtos/resend-verification.dto';
 
 /**
  * Controlador para operaciones de verificación de email.
@@ -32,7 +32,7 @@ export class EmailVerificationController {
   @Post('verify')
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
-  async verifyEmail(@Body() params: VerifyEmailParams) {
+  async verifyEmail(@Body() params: VerifyEmailDto) {
     return this.verifyEmailUseCase.execute(params);
   }
 
@@ -43,7 +43,7 @@ export class EmailVerificationController {
   @Post('resend-verification')
   @Throttle({ default: { limit: 1, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
-  async resendVerification(@Body() params: ResendVerificationParams) {
+  async resendVerification(@Body() params: ResendVerificationDto) {
     return this.resendVerificationUseCase.execute(params);
   }
 }
