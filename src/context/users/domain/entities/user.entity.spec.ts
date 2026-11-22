@@ -30,6 +30,7 @@ describe('User verification invariants', () => {
     const safe = user.toSafePrimitives();
 
     expect(safe).not.toHaveProperty('password');
+    expect(safe).not.toHaveProperty('google_id');
     expect(safe.verified).toBe(false);
     expect(safe.verification_type).toBeNull();
   });

@@ -159,8 +159,12 @@ export class User {
    * Payload seguro para respuestas HTTP: sin password y con la verificación
    * normalizada. Una cuenta solo está verificada si tiene un tipo asociado.
    */
-  toSafePrimitives(): Omit<UserPrimitives, 'password'> {
-    const { password: _password, ...primitives } = this.toPrimitives();
+  toSafePrimitives(): Omit<UserPrimitives, 'password' | 'google_id'> {
+    const {
+      password: _password,
+      google_id: _googleId,
+      ...primitives
+    } = this.toPrimitives();
     const verified = this.verified && this.verification_type != null;
 
     return {
