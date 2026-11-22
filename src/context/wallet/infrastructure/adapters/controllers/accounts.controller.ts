@@ -184,6 +184,16 @@ export class AccountsController {
     );
   }
 
+  /** Alias REST usado por la app y la cola offline. */
+  @Put(':account_id/restore')
+  @CanUpdate('account', 'account_id', { includeDeleted: true })
+  async restoreAccountAlias(@ResolvedResource() account: Account) {
+    return this.restoreAccountUseCase.execute(
+      account.getUserId(),
+      account.getId(),
+    );
+  }
+
   /**
    * Actualiza el saldo de una cuenta.
    */
@@ -212,6 +222,16 @@ export class AccountsController {
   @Delete('delete/:account_id')
   @CanUpdate('account', 'account_id')
   async deleteAccount(@ResolvedResource() account: Account) {
+    return this.deleteAccountUseCase.execute(
+      account.getUserId(),
+      account.getId(),
+    );
+  }
+
+  /** Alias REST usado por la app y la cola offline. */
+  @Delete(':account_id')
+  @CanUpdate('account', 'account_id')
+  async deleteAccountAlias(@ResolvedResource() account: Account) {
     return this.deleteAccountUseCase.execute(
       account.getUserId(),
       account.getId(),

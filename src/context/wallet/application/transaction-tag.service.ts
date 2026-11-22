@@ -134,6 +134,14 @@ export class TransactionTagService {
   }
 
   async assignTagsToTransaction(params: AssignTagsParams): Promise<void> {
+    const ownsTransaction = await this.tagRepository.transactionBelongsToUser(
+      params.transactionId,
+      params.userId,
+    );
+    if (!ownsTransaction) {
+      throw new NotFoundException('Transaction not found');
+    }
+
     // Si no hay tags, no hacer nada
     if (!params.tagIds || params.tagIds.length === 0) return;
 
@@ -182,6 +190,14 @@ export class TransactionTagService {
     tagId: string,
     userId: string,
   ): Promise<void> {
+    const ownsTransaction = await this.tagRepository.transactionBelongsToUser(
+      transactionId,
+      userId,
+    );
+    if (!ownsTransaction) {
+      throw new NotFoundException('Transaction not found');
+    }
+
     const tag = await this.tagRepository.findById(tagId);
     if (!tag) {
       throw new NotFoundException('Tag not found');
@@ -196,8 +212,16 @@ export class TransactionTagService {
 
   async getTransactionTags(
     transactionId: string,
-    _userId: string,
+    userId: string,
   ): Promise<TransactionTag[]> {
+    const ownsTransaction = await this.tagRepository.transactionBelongsToUser(
+      transactionId,
+      userId,
+    );
+    if (!ownsTransaction) {
+      throw new NotFoundException('Transaction not found');
+    }
+
     return this.tagRepository.findByTransactionId(transactionId);
   }
 }

@@ -42,6 +42,13 @@ import { NotesModule } from './context/notes/notes.module';
         ttl: 60000,
         limit: 300,
       },
+      // Nombre que usan los decoradores @Throttle existentes. Sin esta entrada,
+      // el guard ignora los límites específicos de login/email/públicos.
+      {
+        name: 'default',
+        ttl: 60000,
+        limit: 300,
+      },
     ]),
     CommonModule,
     FileStorageModule,

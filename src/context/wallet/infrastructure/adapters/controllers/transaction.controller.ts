@@ -62,7 +62,7 @@ export class TransactionController {
   @Post('save')
   async save(
     @CurrentUser() user: { userId: string; email: string },
-    @Body() tx: TransactionDto & { tag_ids?: string[] },
+    @Body() tx: TransactionDto,
   ) {
     const transaction = await this.saveTransactionUseCase.execute(
       user.userId,

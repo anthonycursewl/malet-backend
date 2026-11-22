@@ -130,6 +130,21 @@ export class TransactionTagRepositoryAdapter implements TransactionTagRepository
     });
   }
 
+  async transactionBelongsToUser(
+    transactionId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const transaction = await this.prisma.transactions.findFirst({
+      where: {
+        id: transactionId,
+        deleted_at: null,
+        accounts: { user_id: userId },
+      },
+      select: { id: true },
+    });
+    return !!transaction;
+  }
+
   async assignToTransaction(
     transactionId: string,
     tagIds: string[],

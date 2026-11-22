@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Inject,
   Param,
@@ -42,6 +43,20 @@ export class StoreMembersController {
     await this.storesUseCase.getMemberStore(store_id, user.userId);
   }
 
+  /** Añadir/expulsar/restaurar miembros es una acción exclusiva del dueño. */
+  private async assertOwner(
+    store_id: string,
+    user: { userId: string },
+  ): Promise<void> {
+    const store = await this.storesUseCase.getMemberStore(
+      store_id,
+      user.userId,
+    );
+    if (store.getUserId() !== user.userId) {
+      throw new ForbiddenException('Only the store owner can manage members');
+    }
+  }
+
   @Get()
   async list(
     @CurrentUser() user: { userId: string },
@@ -70,7 +85,7 @@ export class StoreMembersController {
     @Param('store_id') store_id: string,
     @Body() dto: AddMemberDto,
   ) {
-    await this.assertMember(store_id, user);
+    await this.assertOwner(store_id, user);
     const member = await this.storeMembersUseCase.add(
       store_id,
       user.userId,
@@ -85,7 +100,7 @@ export class StoreMembersController {
     @Param('store_id') store_id: string,
     @Param('id') id: string,
   ) {
-    await this.assertMember(store_id, user);
+    await this.assertOwner(store_id, user);
     const member = await this.storeMembersUseCase.softDelete(store_id, id);
     return member.toPrimitives();
   }
@@ -96,7 +111,7 @@ export class StoreMembersController {
     @Param('store_id') store_id: string,
     @Param('id') id: string,
   ) {
-    await this.assertMember(store_id, user);
+    await this.assertOwner(store_id, user);
     const member = await this.storeMembersUseCase.restore(store_id, id);
     return member.toPrimitives();
   }
@@ -107,7 +122,7 @@ export class StoreMembersController {
     @Param('store_id') store_id: string,
     @Param('id') id: string,
   ) {
-    await this.assertMember(store_id, user);
+    await this.assertOwner(store_id, user);
     await this.storeMembersUseCase.hardDelete(store_id, id, user.userId);
     return { success: true };
   }

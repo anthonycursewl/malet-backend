@@ -14,6 +14,11 @@ export interface TransactionTagRepository {
     cursor?: string,
   ): Promise<{ data: TransactionTag[]; nextCursor: string | null }>;
   delete(id: string): Promise<void>;
+  /** Comprueba que la transacción pertenece a una cuenta del usuario. */
+  transactionBelongsToUser(
+    transactionId: string,
+    userId: string,
+  ): Promise<boolean>;
   assignToTransaction(transactionId: string, tagIds: string[]): Promise<void>;
   removeFromTransaction(transactionId: string, tagId: string): Promise<void>;
   findByTransactionId(transactionId: string): Promise<TransactionTag[]>;

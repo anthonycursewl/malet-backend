@@ -65,7 +65,8 @@ export class TransactionRepositoryAdapter implements TransactionRepository {
     // 1. Construcción dinámica del objeto where
     const where: Prisma.transactionsWhereInput = {
       ...(type === 'by_account_id'
-        ? { account_id: id }
+        ? // Nunca confiar solo en account_id: debe pertenecer al JWT.
+          { account_id: id, accounts: { user_id } }
         : { accounts: { user_id } }),
     };
 
