@@ -85,6 +85,11 @@ export class CustomersService implements CustomersUseCase {
     if (!customer) {
       throw new NotFoundException('Customer not found');
     }
+    if (customer.getCreatedBy() !== user_id) {
+      throw new ForbiddenException(
+        'You can only link customers created by your account',
+      );
+    }
 
     const alreadyLinked = await this.customerRepository.isLinked(
       store_id,

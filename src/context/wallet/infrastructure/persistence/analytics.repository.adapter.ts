@@ -88,6 +88,10 @@ export class WalletAnalyticsRepository {
       total: Prisma.sql`total`,
       count: Prisma.sql`count`,
       date: Prisma.sql`date`,
+      week: Prisma.sql`week`,
+      month: Prisma.sql`month`,
+      quarter: Prisma.sql`quarter`,
+      year: Prisma.sql`year`,
       name: Prisma.sql`tag_name`,
     };
 
