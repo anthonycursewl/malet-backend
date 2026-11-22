@@ -28,7 +28,7 @@ export class AuthController {
 
   @Get('verify')
   async verify(@Req() req: Request) {
-    const token = req.headers.authorization?.split(' ')[1];
+    const token = req.headers.authorization?.split(' ')[1]?.trim();
     if (!token) {
       throw new UnauthorizedException('Missing token');
     }

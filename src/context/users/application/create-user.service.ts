@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CreateUserInput,
   CreateUserUseCase,
@@ -37,6 +37,13 @@ export class CreateUserService implements CreateUserUseCase {
   ) {}
 
   async execute(user: CreateUserInput): Promise<User> {
+    const usernameTaken = await this.userRepository.findByUsername(
+      user.username,
+    );
+    if (usernameTaken) {
+      throw new ConflictException('El nombre de usuario ya está en uso');
+    }
+
     // Crear el usuario
     const created = await User.create(user);
     const savedUser = await this.userRepository.save(created);

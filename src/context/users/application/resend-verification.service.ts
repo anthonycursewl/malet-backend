@@ -1,9 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  BadRequestException,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, BadRequestException } from '@nestjs/common';
 import {
   ResendVerificationUseCase,
   ResendVerificationParams,
@@ -48,14 +43,17 @@ export class ResendVerificationService implements ResendVerificationUseCase {
     const user = await this.userRepository.findByEmail(params.email);
 
     if (!user) {
-      throw new NotFoundException('Usuario no encontrado');
+      return {
+        sent: true,
+        message: 'Si el email existe, enviaremos un código de verificación.',
+      };
     }
 
     // Verificar si ya está verificado
     if (user.isEmailVerified()) {
       return {
-        sent: false,
-        message: 'El email ya está verificado',
+        sent: true,
+        message: 'Si el email existe, enviaremos un código de verificación.',
       };
     }
 

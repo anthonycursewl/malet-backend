@@ -9,7 +9,7 @@ import {
   FILE_STORAGE_PORT,
 } from 'src/shared/infrastructure/file-storage/file-storage.port';
 import { User } from '../domain/entities/user.entity';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
 describe('UpdateUserProfileService', () => {
   let service: UpdateUserProfileService;
@@ -32,6 +32,7 @@ describe('UpdateUserProfileService', () => {
   beforeEach(async () => {
     const mockUserRepository: Partial<UserRepository> = {
       findById: jest.fn(),
+      findByUsername: jest.fn().mockResolvedValue(null),
       updateProfile: jest.fn(),
     };
 
@@ -101,6 +102,46 @@ describe('UpdateUserProfileService', () => {
       });
       expect(result.getName()).toBe('New Name');
       expect(result.getUsername()).toBe('newusername');
+    });
+
+    it('should reject a username owned by another user', async () => {
+      const otherUser = User.fromPrimitives({
+        ...mockUser.toPrimitives(),
+        id: 'other-id',
+        username: 'taken',
+        email: 'other@example.com',
+      });
+
+      userRepository.findById.mockResolvedValue(mockUser);
+      userRepository.findByUsername.mockResolvedValue(otherUser);
+
+      await expect(
+        service.execute({
+          userId: 'test-id',
+          username: 'taken',
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(userRepository.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it('should allow keeping the current username', async () => {
+      const updatedUser = User.fromPrimitives({
+        ...mockUser.toPrimitives(),
+        name: 'New Name',
+      });
+
+      userRepository.findById.mockResolvedValue(mockUser);
+      userRepository.findByUsername.mockResolvedValue(mockUser);
+      userRepository.updateProfile.mockResolvedValue(updatedUser);
+
+      const result = await service.execute({
+        userId: 'test-id',
+        username: 'testuser',
+        name: 'New Name',
+      });
+
+      expect(result.getName()).toBe('New Name');
+      expect(userRepository.updateProfile).toHaveBeenCalled();
     });
 
     it('should upload new avatar and delete old one', async () => {

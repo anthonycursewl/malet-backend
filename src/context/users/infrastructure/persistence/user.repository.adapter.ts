@@ -237,7 +237,7 @@ export class UserRepositoryAdapter implements UserRepository {
 
     const user = await this.prisma.user.findFirst({
       where: {
-        username,
+        username: { equals: username, mode: 'insensitive' as const },
       },
       select: select,
     });

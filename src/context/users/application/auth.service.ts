@@ -15,11 +15,25 @@ export class AuthUseCase {
   ) {}
 
   async validate(token: string): Promise<User> {
-    const isValid = await this.authService.validate(token);
-    if (!isValid) {
-      throw new UnauthorizedException('Invalid token.');
+    let payload: { sub?: string; email?: string; name?: string };
+
+    try {
+      payload = await this.authService.validate(token);
+    } catch {
+      // Firma inválida, token expirado o malformado: nunca un 500.
+      throw new UnauthorizedException('Sesión expirada o token inválido.');
     }
-    const user = await this.userRepository.findByEmail(isValid.email);
+
+    if (!payload?.email) {
+      throw new UnauthorizedException('Token inválido.');
+    }
+
+    const user = await this.userRepository.findByEmail(payload.email);
+    if (!user) {
+      // El usuario pudo eliminarse después de emitir el token.
+      throw new UnauthorizedException('Usuario no encontrado.');
+    }
+
     return user;
   }
 }

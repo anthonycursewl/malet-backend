@@ -1,9 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  BadRequestException,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, BadRequestException } from '@nestjs/common';
 import {
   VerifyEmailUseCase,
   VerifyEmailParams,
@@ -42,7 +37,10 @@ export class VerifyEmailService implements VerifyEmailUseCase {
     const user = await this.userRepository.findByEmail(params.email);
 
     if (!user) {
-      throw new NotFoundException('Usuario no encontrado');
+      // No revelar si el email está registrado.
+      throw new BadRequestException(
+        'Código de verificación inválido o expirado',
+      );
     }
 
     // Verificar si ya está verificado

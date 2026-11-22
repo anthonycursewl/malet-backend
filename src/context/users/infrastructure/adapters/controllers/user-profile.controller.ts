@@ -114,10 +114,7 @@ export class UserProfileController {
   @Get('verified/username/:username')
   async getProfile(@Req() req: any, @Param('username') username: string) {
     const result = await this.getUserByUsernameService.execute(username);
-    const usernameUsed = result.toString();
-    if (usernameUsed === username) {
-      return true;
-    }
-    return false;
+    // true = ya existe (no disponible); la búsqueda ya es case-insensitive.
+    return typeof result === 'string' && result.length > 0;
   }
 }

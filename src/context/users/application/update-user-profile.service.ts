@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Inject,
   Injectable,
   HttpException,
@@ -36,6 +37,17 @@ export class UpdateUserProfileService implements UpdateUserProfileUseCase {
       const user = await this.userRepository.findById(dto.userId);
       if (!user) {
         throw new NotFoundException('Usuario no encontrado.');
+      }
+
+      if (dto.username !== undefined) {
+        const existing = await this.userRepository.findByUsername(dto.username);
+        if (
+          existing &&
+          typeof existing !== 'string' &&
+          existing.getId() !== user.getId()
+        ) {
+          throw new ConflictException('El nombre de usuario ya está en uso');
+        }
       }
 
       let avatarUrl = user.getAvatarUrl();
