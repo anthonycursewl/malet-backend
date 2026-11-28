@@ -72,7 +72,7 @@ export class ReceiptsController {
         : null;
 
     return {
-      data: results.map((receipt) => receipt.toPrimitives()),
+      data: results.map((receipt) => this.toResponse(receipt)),
       nextCursor,
     };
   }
