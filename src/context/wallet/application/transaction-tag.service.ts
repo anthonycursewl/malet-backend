@@ -47,6 +47,10 @@ export class TransactionTagService {
       return this.tagRepository.save(tag);
     } catch (err) {
       logTagError('TransactionTagService.createTag', err);
+      // Los errores de validación (nombre duplicado, etc.) ya traen su status.
+      if (err instanceof HttpException) {
+        throw err;
+      }
       // Normalizar errores de Prisma para el frontend
       const code = (err as any).code;
       if (code === 'P2002') {
@@ -92,9 +96,11 @@ export class TransactionTagService {
       }
     }
 
+    const paletteToUse = params.palette ?? params.available_colors;
     const updatedTag = tag.update({
       name: params.name,
       color: params.color,
+      palette: paletteToUse,
     });
 
     return this.tagRepository.save(updatedTag);

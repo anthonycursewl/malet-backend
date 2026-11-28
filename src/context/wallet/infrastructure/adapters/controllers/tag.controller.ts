@@ -18,13 +18,50 @@ import {
   IsArray,
   ArrayMaxSize,
   IsHexColor,
+  MaxLength,
 } from 'class-validator';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 
+const HEX_COLOR_PATTERN = /^#[0-9a-f]{3}([0-9a-f]{3})?$/;
+
+/** Normaliza un color hexadecimal y falla si no tiene un formato válido. */
+function normalizeHexColor(value: string, field: string): string {
+  const normalized = value.trim().toLowerCase();
+  if (!HEX_COLOR_PATTERN.test(normalized)) {
+    throw new BadRequestException(
+      `${field} must be a hex color starting with # and lowercase`,
+    );
+  }
+  return normalized;
+}
+
+/**
+ * Normaliza la paleta de una etiqueta (máximo 4 colores). Acepta tanto
+ * `palette` como `available_colors`, que son alias usados por la app.
+ */
+function normalizePalette(source?: string[]): string[] | undefined {
+  if (source === undefined) return undefined;
+  if (!Array.isArray(source)) {
+    throw new BadRequestException(
+      'available_colors must be an array of strings',
+    );
+  }
+  if (source.length > 4) {
+    throw new BadRequestException(
+      'available_colors must have at most 4 colors',
+    );
+  }
+
+  return source.map((color) =>
+    normalizeHexColor(String(color), 'Each color in available_colors'),
+  );
+}
+
 class CreateTagDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   name: string;
 
   @IsOptional()
@@ -45,8 +82,27 @@ class CreateTagDto {
 }
 
 class UpdateTagDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
   name?: string;
+
+  @IsOptional()
+  @IsHexColor()
   color?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayMaxSize(4)
+  available_colors?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayMaxSize(4)
+  palette?: string[];
 }
 
 class AssignTagsDto {
@@ -66,48 +122,14 @@ export class TransactionTagController {
     @CurrentUser() user: { userId: string; email: string },
     @Body() dto: CreateTagDto,
   ) {
-    // Validaciones y normalización en el controller
-    // Normalizar color único (si existe)
-    const normalizedColor: string | undefined = dto.color?.trim().toLowerCase();
-    const hexColorPattern = /^#[0-9a-f]{3}([0-9a-f]{3})?$/;
-    if (normalizedColor && !hexColorPattern.test(normalizedColor)) {
-      throw new BadRequestException(
-        'Color must be a hex color starting with # and lowercase',
-      );
-    }
+    const normalizedColor = dto.color
+      ? normalizeHexColor(dto.color, 'Color')
+      : undefined;
+    // `palette` y `available_colors` son alias: el frontend usa el primero.
+    const normalizedAvailableColors = normalizePalette(
+      dto.palette ?? dto.available_colors,
+    );
 
-    // Validar palette (paleta) si se envía (compatibilidad con 'palette' desde frontend)
-    let normalizedAvailableColors: string[] | undefined;
-    let paletteSource: string[] | undefined;
-    if (dto.palette && Array.isArray(dto.palette)) {
-      paletteSource = dto.palette;
-    } else if (dto.available_colors && Array.isArray(dto.available_colors)) {
-      paletteSource = dto.available_colors;
-    }
-    if (paletteSource) {
-      if (!Array.isArray(paletteSource)) {
-        // Si paletteSource no es un arreglo, error (aunque deberia ser array si llega aqui)
-        throw new BadRequestException(
-          'available_colors must be an array of strings',
-        );
-      }
-      if (paletteSource.length > 4) {
-        throw new BadRequestException(
-          'available_colors must have at most 4 colors',
-        );
-      }
-      normalizedAvailableColors = (paletteSource as string[]).map((c) => {
-        const v = String(c).trim().toLowerCase();
-        if (!hexColorPattern.test(v)) {
-          throw new BadRequestException(
-            'Each color in available_colors must be a valid hex color starting with # and lowercase',
-          );
-        }
-        return v;
-      });
-    }
-
-    // soporte de compatibilidad con frontend que envía 'palette'
     const tag = await this.tagService.createTag({
       name: dto.name,
       color: normalizedColor,
@@ -158,10 +180,18 @@ export class TransactionTagController {
     @Param('id') id: string,
     @Body() dto: UpdateTagDto,
   ) {
+    const normalizedColor = dto.color
+      ? normalizeHexColor(dto.color, 'Color')
+      : undefined;
+    const normalizedPalette = normalizePalette(
+      dto.palette ?? dto.available_colors,
+    );
+
     const tag = await this.tagService.updateTag({
       id,
       name: dto.name,
-      color: dto.color,
+      color: normalizedColor,
+      palette: normalizedPalette,
       userId: user.userId,
     });
     return tag.toPrimitives();

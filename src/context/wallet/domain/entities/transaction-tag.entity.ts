@@ -112,13 +112,18 @@ export class TransactionTag {
     });
   }
 
-  update(params: { name?: string; color?: string }): TransactionTag {
+  update(params: {
+    name?: string;
+    color?: string;
+    palette?: string[];
+  }): TransactionTag {
     const now = new Date();
     return new TransactionTag({
       ...this.toPrimitives(),
       name: params.name ?? this.name,
       slug: params.name ? normalizeSlug(params.name) : this.slug,
       color: params.color ?? this.color,
+      palette: params.palette !== undefined ? params.palette : this.palette,
       updated_at: now,
     });
   }

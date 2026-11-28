@@ -36,6 +36,7 @@ import {
 } from 'src/context/wallet/domain/ports/in/get-all-acounts.usecase';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { UpdateAccountDto } from 'src/context/wallet/application/dtos/update-account.dto';
+import { UpdateBalanceDto } from 'src/context/wallet/application/dtos/update-balance.dto';
 import {
   UPDATE_ACCOUNT_USECASE,
   UpdateAccountUseCase,
@@ -201,14 +202,14 @@ export class AccountsController {
   @CanUpdate('account', 'account_id')
   async updateBalance(
     @ResolvedResource() account: Account,
-    @Body('balance') balance: number,
+    @Body() dto: UpdateBalanceDto,
   ) {
     return this.updateAccountUseCase.execute(
       account.getUserId(),
       account.getId(),
       {
         name: account.getName(),
-        balance,
+        balance: dto.balance,
         currency: account.getCurrency(),
       },
     );

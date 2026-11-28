@@ -10,6 +10,8 @@ export interface UpdateTagParams {
   id: string;
   name?: string;
   color?: string;
+  palette?: string[];
+  available_colors?: string[];
   userId: string;
 }
 
