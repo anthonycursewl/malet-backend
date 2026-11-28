@@ -9,7 +9,6 @@ import {
   Query,
   Inject,
   UseGuards,
-  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
@@ -65,17 +64,16 @@ export class SharedAccountsController {
   private async assertOwnership(
     id: string,
     userId: string,
+    options: { includeDeleted?: boolean } = {},
   ): Promise<SharedAccount> {
-    const accounts = await this.getSharedAccountsUseCase.execute({
-      user_id: userId,
-      take: 1,
-    });
-    const account = accounts.find((a) => a.getId() === id);
-    if (!account) {
+    // Se busca por ID en lugar de listar con `take: 1`: antes solo funcionaba
+    // con la cuenta más reciente. `includeDeleted` permite restaurar y borrar
+    // definitivamente desde la papelera.
+    const account = await this.getSharedAccountsUseCase.findById(id, options);
+
+    // 404 también para cuentas de otro usuario: evita filtrar su existencia.
+    if (!account || account.getUserId() !== userId) {
       throw new NotFoundException('Shared account not found');
-    }
-    if (account.getUserId() !== userId) {
-      throw new ForbiddenException('You do not own this shared account');
     }
     return account;
   }
@@ -96,6 +94,7 @@ export class SharedAccountsController {
   async getPaginated(
     @CurrentUser() user: { userId: string },
     @Query('account_id') account_id?: string,
+    @Query('search') search?: string,
     @Query('take') takeQuery?: string,
     @Query('cursor') cursor?: string,
   ) {
@@ -106,7 +105,8 @@ export class SharedAccountsController {
         user_id: user.userId,
         take,
         cursor,
-        account_id,
+        account_id: account_id?.trim() || undefined,
+        search: search?.trim() || undefined,
       });
 
     const nextCursor =
@@ -144,7 +144,7 @@ export class SharedAccountsController {
     @CurrentUser() user: { userId: string },
     @Param('id') id: string,
   ) {
-    await this.assertOwnership(id, user.userId);
+    await this.assertOwnership(id, user.userId, { includeDeleted: true });
     const restored = await this.restoreSharedAccountUseCase.execute(id);
     return restored.toPrimitives();
   }
@@ -154,7 +154,7 @@ export class SharedAccountsController {
     @CurrentUser() user: { userId: string },
     @Param('id') id: string,
   ) {
-    await this.assertOwnership(id, user.userId);
+    await this.assertOwnership(id, user.userId, { includeDeleted: true });
     await this.hardDeleteSharedAccountUseCase.execute(id);
     return { success: true };
   }

@@ -5,6 +5,7 @@ import {
   SHARED_ACCOUNT_REPOSITORY_PORT,
   SharedAccountRepository,
   GetSharedAccountsOptions,
+  FindSharedAccountOptions,
 } from '../domain/ports/out/shared-account.repository';
 
 @Injectable()
@@ -16,5 +17,12 @@ export class GetSharedAccountsService implements GetSharedAccountsUseCase {
 
   async execute(options: GetSharedAccountsOptions): Promise<SharedAccount[]> {
     return this.sharedAccountRepository.getSharedAccounts(options);
+  }
+
+  async findById(
+    id: string,
+    options?: FindSharedAccountOptions,
+  ): Promise<SharedAccount | null> {
+    return this.sharedAccountRepository.findById(id, options);
   }
 }

@@ -8,12 +8,22 @@ export interface GetSharedAccountsOptions {
   take: number;
   cursor?: string;
   account_id?: string;
+  /** Búsqueda por nombre, ID de cuenta, teléfono, email o identificación. */
+  search?: string;
   user_id: string;
+}
+
+export interface FindSharedAccountOptions {
+  /** Incluye cuentas en la papelera (necesario para restaurar/borrar). */
+  includeDeleted?: boolean;
 }
 
 export interface SharedAccountRepository {
   save(sharedAccount: SharedAccount): Promise<SharedAccount>;
-  findById(id: string): Promise<SharedAccount | null>;
+  findById(
+    id: string,
+    options?: FindSharedAccountOptions,
+  ): Promise<SharedAccount | null>;
   getSharedAccounts(
     options: GetSharedAccountsOptions,
   ): Promise<SharedAccount[]>;

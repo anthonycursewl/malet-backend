@@ -3,6 +3,7 @@ import { PrismaService } from 'src/prisma.service';
 import {
   SharedAccountRepository,
   GetSharedAccountsOptions,
+  FindSharedAccountOptions,
 } from '../../domain/ports/out/shared-account.repository';
 import { SharedAccount } from '../../domain/entities/shared-account.entity';
 
@@ -26,12 +27,16 @@ export class SharedAccountRepositoryAdapter implements SharedAccountRepository {
     });
   }
 
-  async findById(id: string): Promise<SharedAccount | null> {
+  async findById(
+    id: string,
+    options?: FindSharedAccountOptions,
+  ): Promise<SharedAccount | null> {
     const result = await this.prisma.shared_accounts.findUnique({
       where: { id },
     });
 
-    if (!result || result.deleted_at !== null) return null;
+    if (!result) return null;
+    if (result.deleted_at !== null && !options?.includeDeleted) return null;
 
     return SharedAccount.fromPrimitives({
       ...result,
@@ -42,12 +47,33 @@ export class SharedAccountRepositoryAdapter implements SharedAccountRepository {
   async getSharedAccounts(
     options: GetSharedAccountsOptions,
   ): Promise<SharedAccount[]> {
-    const { take, cursor, user_id, account_id } = options;
+    const { take, cursor, user_id, account_id, search } = options;
+    const term = search?.trim();
 
     const queryOptions: any = {
       where: {
         user_id,
         ...(account_id && { account_id }),
+        ...(term
+          ? {
+              OR: [
+                { name: { contains: term, mode: 'insensitive' } },
+                { account_id: { contains: term, mode: 'insensitive' } },
+                {
+                  phone_associated: { contains: term, mode: 'insensitive' },
+                },
+                {
+                  email_associated: { contains: term, mode: 'insensitive' },
+                },
+                {
+                  identification_number: {
+                    contains: term,
+                    mode: 'insensitive',
+                  },
+                },
+              ],
+            }
+          : {}),
         deleted_at: null,
       },
       take,
