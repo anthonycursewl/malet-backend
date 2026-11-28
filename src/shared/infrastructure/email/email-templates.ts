@@ -177,10 +177,7 @@ export class EmailTemplates {
     footerNote?: string;
   }): EmailTemplateData {
     const escape = (value: string) =>
-      value
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+      value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
     const rows = params.rows ?? [];
 
@@ -237,7 +234,8 @@ export class EmailTemplates {
   /**
    * Template para verificación de email
    */
-  static verification(username: string, code: string): EmailTemplateData {    const html = this.baseTemplate(`
+  static verification(username: string, code: string): EmailTemplateData {
+    const html = this.baseTemplate(`
             <h1>¡Hola ${username}! 👋</h1>
             <p>Gracias por registrarte en ${this.APP_NAME}. Para completar tu registro, usa el siguiente código de verificación:</p>
             

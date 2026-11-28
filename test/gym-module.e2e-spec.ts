@@ -83,7 +83,10 @@ describe('GymModule (e2e)', () => {
       },
     });
 
-    token = signJwt({ sub: userId, email: `e2e_gym_${suffix}@example.test` }, secret);
+    token = signJwt(
+      { sub: userId, email: `e2e_gym_${suffix}@example.test` },
+      secret,
+    );
   }, 30000);
 
   afterAll(async () => {
@@ -103,7 +106,10 @@ describe('GymModule (e2e)', () => {
       .set(auth())
       .expect(403);
 
-    await request(app.getHttpServer()).get('/gym/summary').set(auth()).expect(403);
+    await request(app.getHttpServer())
+      .get('/gym/summary')
+      .set(auth())
+      .expect(403);
   });
 
   it('lo lista como módulo opcional y lo activa', async () => {
@@ -215,7 +221,9 @@ describe('GymModule (e2e)', () => {
       .expect(200);
 
     expect(updated.body.status).toBe('completed');
-    expect(updated.body.date.slice(0, 10)).toBe(new Date().toISOString().slice(0, 10));
+    expect(updated.body.date.slice(0, 10)).toBe(
+      new Date().toISOString().slice(0, 10),
+    );
     expect(updated.body.id).toBe(sessionId);
 
     const summary = await request(app.getHttpServer())
@@ -271,7 +279,9 @@ describe('GymModule (e2e)', () => {
   it('el calendario muestra el día planificado y completado', async () => {
     const now = new Date();
     const res = await request(app.getHttpServer())
-      .get(`/gym/calendar?year=${now.getUTCFullYear()}&month=${now.getUTCMonth() + 1}`)
+      .get(
+        `/gym/calendar?year=${now.getUTCFullYear()}&month=${now.getUTCMonth() + 1}`,
+      )
       .set(auth())
       .expect(200);
 
