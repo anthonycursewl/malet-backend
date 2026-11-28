@@ -17,6 +17,7 @@ import {
   EmailServicePort,
 } from 'src/shared/infrastructure/email/email-service.port';
 import { EmailVerificationToken } from '../domain/entities/email-verification-token.entity';
+import { assertAllowedEmailDomain } from '../domain/email-domain-policy';
 
 /**
  * Servicio para crear nuevos usuarios.
@@ -37,6 +38,9 @@ export class CreateUserService implements CreateUserUseCase {
   ) {}
 
   async execute(user: CreateUserInput): Promise<User> {
+    // Registrations from disposable/unknown domains are rejected as well.
+    assertAllowedEmailDomain(user.email);
+
     const usernameTaken = await this.userRepository.findByUsername(
       user.username,
     );

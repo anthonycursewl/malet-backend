@@ -10,6 +10,7 @@ import {
 } from '../domain/ports/out/user.repository';
 import { User } from '../domain/entities/user.entity';
 import { AuthService } from 'src/shared/infrastructure/services/auth.service';
+import { assertAllowedEmailDomain } from '../domain/email-domain-policy';
 
 @Injectable()
 export class LoginWithGoogleService implements LoginWithGoogleUseCase {
@@ -34,6 +35,9 @@ export class LoginWithGoogleService implements LoginWithGoogleUseCase {
     const googleUser =
       await this.googleAuthService.validateGoogleToken(idToken);
     this.logger.log(`✅ Google token validated for email: ${googleUser.email}`);
+
+    // The same domain policy applies to Google sign-in/sign-up.
+    assertAllowedEmailDomain(googleUser.email);
 
     // 2. Check if user exists
     this.logger.log(
