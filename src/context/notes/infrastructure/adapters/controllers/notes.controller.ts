@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -8,11 +9,19 @@ import {
   Post,
   Put,
   Query,
+  UploadedFile,
+  UseFilters,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
-import { DEFAULT_NOTES_TAKE } from '../../../domain/constants';
+import {
+  DEFAULT_NOTES_TAKE,
+  NOTE_IMAGE_MAX_BYTES,
+} from '../../../domain/constants';
+import { NoteImageSizeFilter } from '../filters/note-image-size.filter';
 import {
   NOTES_USECASE,
   NotesUseCase,
@@ -21,6 +30,25 @@ import { CreateNoteDto } from '../../../application/dtos/create-note.dto';
 import { UpdateNoteDto } from '../../../application/dtos/update-note.dto';
 import { NotesQueryDto } from '../dtos/notes-query.dto';
 import { LinkTargetsQueryDto } from '../dtos/link-targets-query.dto';
+
+/**
+ * Imagen de una nota: **una** por petición, máximo 5 MB. El servidor la
+ * reencoda a JPEG con el pipeline `sharp` compartido.
+ */
+const NOTE_IMAGE_INTERCEPTOR = FileInterceptor('file', {
+  limits: { fileSize: NOTE_IMAGE_MAX_BYTES },
+  fileFilter: (_req, file, callback) => {
+    if (!file.mimetype.match(/^image\/(jpe?g|png|gif|webp)$/i)) {
+      return callback(
+        new BadRequestException(
+          'Only image files are allowed (jpg, jpeg, png, webp, gif)',
+        ),
+        false,
+      );
+    }
+    callback(null, true);
+  },
+});
 
 /** Notas personales en Markdown. Aislamiento por `user_id` del JWT. */
 @Controller('notes')
@@ -61,6 +89,24 @@ export class NotesController {
   ) {
     const note = await this.notesUseCase.create(user.userId, dto);
     return note.toPrimitives();
+  }
+
+  /**
+   * Sube una imagen para insertar en una nota con Markdown.
+   * Devuelve una URL **absoluta** (CDN/S3) lista para usar en la nota y en la
+   * página pública. Campo multipart: `file`.
+   */
+  @Post('images')
+  @UseFilters(NoteImageSizeFilter)
+  @UseInterceptors(NOTE_IMAGE_INTERCEPTOR)
+  async uploadImage(
+    @CurrentUser() user: { userId: string },
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file) {
+      throw new BadRequestException('The image file is required');
+    }
+    return this.notesUseCase.uploadImage(user.userId, file);
   }
 
   /** Mapa completo de conocimiento (nodos y aristas). */

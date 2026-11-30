@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { NotesService } from './notes.service';
 import {
   NOTE_REPOSITORY_PORT,
@@ -10,10 +14,21 @@ import {
   noteExcerpt,
   noteWordCount,
 } from '../domain/entities/note.entity';
+import {
+  FILE_STORAGE_PORT,
+  FileStoragePort,
+} from 'src/shared/infrastructure/file-storage/file-storage.port';
+import {
+  IMAGE_PROCESSOR_PORT,
+  ImageProcessorPort,
+} from 'src/shared/infrastructure/image-processing/image-processor.port';
+import { NOTE_IMAGE_MAX_WIDTH } from '../domain/constants';
 
 describe('NotesService', () => {
   let service: NotesService;
   let repository: jest.Mocked<NoteRepository>;
+  let fileStorage: jest.Mocked<FileStoragePort>;
+  let imageProcessor: jest.Mocked<ImageProcessorPort>;
 
   const makeNote = () =>
     Note.create({
@@ -23,11 +38,26 @@ describe('NotesService', () => {
     });
 
   beforeEach(async () => {
+    fileStorage = {
+      uploadFile: jest.fn().mockResolvedValue('https://cdn.test/note.jpg'),
+      deleteFile: jest.fn().mockResolvedValue(undefined),
+    } as any;
+
+    imageProcessor = {
+      resize: jest.fn().mockResolvedValue({
+        buffer: Buffer.from('resized'),
+        fileName: 'note-image_1600.jpg',
+        mimeType: 'image/jpeg',
+      }),
+    } as any;
+
     repository = {
       save: jest.fn().mockImplementation(async (note: Note) => note),
       findById: jest.fn(),
       findMany: jest.fn(),
       findPublicById: jest.fn(),
+      findPublicLinksBySource: jest.fn().mockResolvedValue([]),
+      findPublicBacklinks: jest.fn().mockResolvedValue([]),
       update: jest.fn().mockImplementation(async (note: Note) => note),
       delete: jest.fn(),
       restore: jest.fn(),
@@ -49,6 +79,8 @@ describe('NotesService', () => {
       providers: [
         NotesService,
         { provide: NOTE_REPOSITORY_PORT, useValue: repository },
+        { provide: FILE_STORAGE_PORT, useValue: fileStorage },
+        { provide: IMAGE_PROCESSOR_PORT, useValue: imageProcessor },
       ],
     }).compile();
 
@@ -63,7 +95,28 @@ describe('NotesService', () => {
     expect(note.getContent()).toBe('');
     expect(note.isPinned()).toBe(false);
     expect(note.isPublic()).toBe(false);
+    expect(note.isAuthorVisible()).toBe(true);
     expect(repository.save).toHaveBeenCalled();
+  });
+
+  it('creates a note with the author hidden and toggles it later', async () => {
+    const note = await service.create('user-1', {
+      title: 'Anónima',
+      is_public: true,
+      show_author: false,
+    });
+
+    expect(note.isAuthorVisible()).toBe(false);
+    expect((repository.save.mock.calls[0][0] as Note).isAuthorVisible()).toBe(
+      false,
+    );
+
+    repository.findById.mockResolvedValue(note);
+    const updated = await service.update('user-1', note.getId(), {
+      show_author: true,
+    });
+
+    expect(updated.isAuthorVisible()).toBe(true);
   });
 
   it('updates fields and bumps updated_at', async () => {
@@ -229,20 +282,122 @@ describe('NotesService', () => {
       username: 'owner',
       avatar_url: null,
       verified: false,
+      verification_type: null,
     };
     repository.findPublicById.mockResolvedValue({
       note: updated,
       author,
     });
+    repository.findPublicLinksBySource.mockResolvedValue([
+      {
+        raw_title: 'Receta',
+        alias: null,
+        target_note_id: 'note-public-2',
+      },
+    ]);
+    repository.findPublicBacklinks.mockResolvedValue([makeNote()]);
 
     const publicResult = await service.getPublicById(note.getId());
     expect(publicResult.note.isPublic()).toBe(true);
     expect(publicResult.author).toEqual(author);
+    expect(publicResult.links).toEqual([
+      { raw_title: 'Receta', alias: null, target_note_id: 'note-public-2' },
+    ]);
+    expect(publicResult.backlinks).toHaveLength(1);
+    expect(repository.findPublicLinksBySource).toHaveBeenCalledWith(
+      note.getId(),
+    );
+    expect(repository.findPublicBacklinks).toHaveBeenCalledWith(note.getId());
 
     repository.findPublicById.mockResolvedValue(null);
     await expect(service.getPublicById('private')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+
+    // Una nota privada/inexistente no consulta enlaces ni backlinks.
+    repository.findPublicLinksBySource.mockClear();
+    repository.findPublicBacklinks.mockClear();
+    await expect(service.getPublicById('private')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(repository.findPublicLinksBySource).not.toHaveBeenCalled();
+    expect(repository.findPublicBacklinks).not.toHaveBeenCalled();
+  });
+
+  describe('uploadImage', () => {
+    const makeFile = (
+      overrides: Partial<Express.Multer.File> = {},
+    ): Express.Multer.File =>
+      ({
+        fieldname: 'file',
+        originalname: 'foto.png',
+        mimetype: 'image/png',
+        size: 1024,
+        buffer: Buffer.from('raw-image'),
+        ...overrides,
+      }) as Express.Multer.File;
+
+    it('resizes, stores and returns the absolute url', async () => {
+      const result = await service.uploadImage('user-1', makeFile());
+
+      expect(imageProcessor.resize).toHaveBeenCalledWith(
+        { buffer: Buffer.from('raw-image'), originalname: 'note-image' },
+        NOTE_IMAGE_MAX_WIDTH,
+        82,
+      );
+      expect(fileStorage.uploadFile).toHaveBeenCalledWith({
+        file: Buffer.from('resized'),
+        fileName: 'note-image_1600.jpg',
+        mimeType: 'image/jpeg',
+        folder: 'notes/user-1',
+      });
+      expect(result).toEqual({
+        url: 'https://cdn.test/note.jpg',
+        mime_type: 'image/jpeg',
+      });
+    });
+
+    it('requires a file', async () => {
+      await expect(
+        service.uploadImage('user-1', undefined as any),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(fileStorage.uploadFile).not.toHaveBeenCalled();
+    });
+
+    it('rejects non-image mimetypes', async () => {
+      await expect(
+        service.uploadImage(
+          'user-1',
+          makeFile({ mimetype: 'application/pdf' }),
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(imageProcessor.resize).not.toHaveBeenCalled();
+      expect(fileStorage.uploadFile).not.toHaveBeenCalled();
+    });
+
+    it('rejects images above the size limit', async () => {
+      await expect(
+        service.uploadImage('user-1', makeFile({ size: 5 * 1024 * 1024 + 1 })),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(fileStorage.uploadFile).not.toHaveBeenCalled();
+    });
+
+    it('maps sharp failures to a clear 400', async () => {
+      imageProcessor.resize.mockRejectedValue(new Error('unsupported format'));
+
+      await expect(
+        service.uploadImage('user-1', makeFile({ mimetype: 'image/gif' })),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(fileStorage.uploadFile).not.toHaveBeenCalled();
+    });
+
+    it('sanitizes the folder so the JWT subject cannot inject paths', async () => {
+      await service.uploadImage('../../evil', makeFile());
+
+      expect(fileStorage.uploadFile).toHaveBeenCalledWith(
+        expect.objectContaining({ folder: 'notes/evil' }),
+      );
+    });
   });
 
   it('rewrites backlinks when a note is renamed (without touching code)', async () => {

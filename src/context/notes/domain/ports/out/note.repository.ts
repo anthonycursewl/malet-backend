@@ -28,11 +28,27 @@ export interface PublicNoteAuthor {
   username: string;
   avatar_url: string | null;
   verified: boolean;
+  verification_type: {
+    id: string;
+    type: string;
+    icon_url: string;
+  } | null;
 }
 
 export interface PublicNoteResult {
   note: Note;
-  author: PublicNoteAuthor;
+  /** `null` cuando la nota tiene `show_author = false`. */
+  author: PublicNoteAuthor | null;
+}
+
+/**
+ * Enlace saliente visible en la página pública. Solo se devuelven enlaces ya
+ * resueltos a notas destino **públicas y no borradas**.
+ */
+export interface PublicNoteLink {
+  raw_title: string;
+  alias: string | null;
+  target_note_id: string;
 }
 
 export interface ListLinkTargetsOptions {
@@ -52,6 +68,15 @@ export interface NoteRepository {
   findMany(options: ListNotesOptions): Promise<Note[]>;
   /** Nota pública (no borrada) + autor; `null` si no es visible. */
   findPublicById(id: string): Promise<PublicNoteResult | null>;
+
+  /**
+   * Enlaces salientes de la nota que apuntan a notas **públicas** y no
+   * borradas. Los enlaces pendientes o a notas privadas se omiten.
+   */
+  findPublicLinksBySource(note_id: string): Promise<PublicNoteLink[]>;
+
+  /** Notas públicas (no borradas) que enlazan a `target_note_id`. */
+  findPublicBacklinks(target_note_id: string, take?: number): Promise<Note[]>;
   update(note: Note): Promise<Note>;
   delete(id: string): Promise<Note>;
   restore(id: string): Promise<Note>;

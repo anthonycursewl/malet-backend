@@ -5,6 +5,11 @@ export interface ParsedWikiLink {
   alias: string | null;
 }
 
+/** Clave de comparación de títulos: sin espacios extremos, sin mayúsculas. */
+export function normalizeWikiLinkTitle(title: string): string {
+  return (title ?? '').trim().toLowerCase();
+}
+
 const escapeRegExp = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

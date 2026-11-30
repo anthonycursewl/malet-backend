@@ -1,0 +1,157 @@
+import { NotFoundException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { PublicNotesController } from './public-notes.controller';
+import {
+  NOTES_USECASE,
+  NotesUseCase,
+} from '../../../domain/ports/in/notes.usecase';
+import { Note } from '../../../domain/entities/note.entity';
+
+describe('PublicNotesController', () => {
+  let controller: PublicNotesController;
+  let useCase: jest.Mocked<NotesUseCase>;
+
+  const makePublicNote = (show_author = true) =>
+    Note.fromPrimitives({
+      id: 'note-1',
+      user_id: 'user-1',
+      title: 'Mi artículo',
+      content: '# Hola\n\nMira [[Receta]] y [[Otra nota|alias]]',
+      pinned: false,
+      is_public: true,
+      show_author,
+      created_at: new Date('2026-01-01T00:00:00.000Z'),
+      updated_at: new Date('2026-01-02T00:00:00.000Z'),
+      deleted_at: null,
+    });
+
+  beforeEach(async () => {
+    useCase = {
+      getPublicById: jest.fn(),
+    } as any;
+
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [PublicNotesController],
+      providers: [{ provide: NOTES_USECASE, useValue: useCase }],
+    }).compile();
+
+    controller = module.get(PublicNotesController);
+  });
+
+  it('returns the public note with navigable links, linkMap and backlinks', async () => {
+    useCase.getPublicById.mockResolvedValue({
+      note: makePublicNote(),
+      author: {
+        id: 'user-1',
+        name: 'Owner',
+        username: 'owner',
+        avatar_url: null,
+        verified: false,
+        verification_type: null,
+      },
+      links: [
+        {
+          raw_title: 'Receta',
+          alias: null,
+          target_note_id: 'note-public-2',
+        },
+        {
+          raw_title: 'Otra nota',
+          alias: 'alias',
+          target_note_id: 'note-public-3',
+        },
+      ],
+      backlinks: [
+        Note.create({
+          user_id: 'user-1',
+          title: 'Índice público',
+          content: '[[Mi artículo]]',
+        }),
+      ],
+    });
+
+    const result = await controller.get('note-1');
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        id: 'note-1',
+        title: 'Mi artículo',
+        is_public: true,
+        author: expect.objectContaining({ username: 'owner' }),
+      }),
+    );
+    expect(result.links).toEqual([
+      {
+        raw_title: 'Receta',
+        alias: null,
+        target_note_id: 'note-public-2',
+        normalized_title: 'receta',
+      },
+      {
+        raw_title: 'Otra nota',
+        alias: 'alias',
+        target_note_id: 'note-public-3',
+        normalized_title: 'otra nota',
+      },
+    ]);
+    expect(result.linkMap).toEqual({
+      receta: 'note-public-2',
+      'otra nota': 'note-public-3',
+    });
+    expect(result.backlinks).toEqual([
+      expect.objectContaining({ title: 'Índice público' }),
+    ]);
+    // Campos de artículo calculados sin exponer el contenido crudo extra.
+    expect(result.word_count).toBeGreaterThan(0);
+    expect(result.excerpt).toContain('Hola');
+    expect(result.show_author).toBe(true);
+  });
+
+  it('hides every author field when show_author is false', async () => {
+    useCase.getPublicById.mockResolvedValue({
+      note: makePublicNote(false),
+      author: null,
+      links: [],
+      backlinks: [],
+    });
+
+    const result = await controller.get('note-1');
+
+    expect(result.show_author).toBe(false);
+    expect(result.author).toBeNull();
+    expect(JSON.stringify(result)).not.toContain('owner');
+    expect(JSON.stringify(result)).not.toContain('Owner');
+  });
+
+  it('returns empty link structures when the note has none', async () => {
+    useCase.getPublicById.mockResolvedValue({
+      note: makePublicNote(),
+      author: {
+        id: 'user-1',
+        name: 'Owner',
+        username: 'owner',
+        avatar_url: null,
+        verified: false,
+        verification_type: null,
+      },
+      links: [],
+      backlinks: [],
+    });
+
+    const result = await controller.get('note-1');
+
+    expect(result.links).toEqual([]);
+    expect(result.linkMap).toEqual({});
+    expect(result.backlinks).toEqual([]);
+  });
+
+  it('propagates the 404 for private or missing notes', async () => {
+    useCase.getPublicById.mockRejectedValue(
+      new NotFoundException('Note not found'),
+    );
+
+    await expect(controller.get('private')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+});

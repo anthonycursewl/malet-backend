@@ -7,6 +7,7 @@ import {
   NoteLinkInput,
   NoteLinkTarget,
   NoteRepository,
+  PublicNoteLink,
   PublicNoteResult,
 } from '../../domain/ports/out/note.repository';
 import { Note, NoteLinkPrimitives } from '../../domain/entities/note.entity';
@@ -24,6 +25,7 @@ export class NoteRepositoryAdapter implements NoteRepository {
       content: row.content,
       pinned: row.pinned === true,
       is_public: row.is_public === true,
+      show_author: row.show_author !== false,
       created_at: row.created_at,
       updated_at: row.updated_at,
       deleted_at: row.deleted_at ?? null,
@@ -41,6 +43,7 @@ export class NoteRepositoryAdapter implements NoteRepository {
         content: data.content,
         pinned: data.pinned,
         is_public: data.is_public,
+        show_author: data.show_author,
         created_at: data.created_at,
         updated_at: data.updated_at,
         deleted_at: null,
@@ -77,6 +80,9 @@ export class NoteRepositoryAdapter implements NoteRepository {
             username: true,
             avatar_url: true,
             verified: true,
+            verification_type: {
+              select: { id: true, type: true, icon_url: true },
+            },
           },
         },
       },
@@ -86,14 +92,70 @@ export class NoteRepositoryAdapter implements NoteRepository {
 
     return {
       note: this.toEntity(row),
-      author: {
-        id: row.user.id,
-        name: row.user.name,
-        username: row.user.username,
-        avatar_url: row.user.avatar_url ?? null,
-        verified: row.user.verified === true,
-      },
+      // Sin autor visible no se devuelve ni nombre, ni usuario, ni avatar.
+      author:
+        row.show_author === false
+          ? null
+          : {
+              id: row.user.id,
+              name: row.user.name,
+              username: row.user.username,
+              avatar_url: row.user.avatar_url ?? null,
+              verified: row.user.verified === true,
+              verification_type: row.user.verification_type
+                ? {
+                    id: row.user.verification_type.id,
+                    type: row.user.verification_type.type,
+                    icon_url: row.user.verification_type.icon_url,
+                  }
+                : null,
+            },
     };
+  }
+
+  async findPublicLinksBySource(note_id: string): Promise<PublicNoteLink[]> {
+    const rows = await this.prisma.note_links.findMany({
+      where: {
+        source_note_id: note_id,
+        // Solo destinos públicos y no borrados: una nota privada nunca se
+        // revela (ni su id) desde la página pública.
+        target: { is: { is_public: true, deleted_at: null } },
+      },
+      select: {
+        raw_title: true,
+        alias: true,
+        target_note_id: true,
+      },
+      orderBy: { raw_title: 'asc' },
+    });
+
+    const links: PublicNoteLink[] = [];
+    for (const row of rows) {
+      if (!row.target_note_id) continue;
+      links.push({
+        raw_title: row.raw_title,
+        alias: row.alias ?? null,
+        target_note_id: row.target_note_id,
+      });
+    }
+    return links;
+  }
+
+  async findPublicBacklinks(
+    target_note_id: string,
+    take = 50,
+  ): Promise<Note[]> {
+    const rows = await this.prisma.notes.findMany({
+      where: {
+        is_public: true,
+        deleted_at: null,
+        outgoing_links: { some: { target_note_id } },
+      },
+      take,
+      orderBy: [{ updated_at: 'desc' }, { id: 'desc' }],
+    });
+
+    return rows.map((row) => this.toEntity(row));
   }
 
   async findMany(options: ListNotesOptions): Promise<Note[]> {
@@ -132,6 +194,7 @@ export class NoteRepositoryAdapter implements NoteRepository {
         content: data.content,
         pinned: data.pinned,
         is_public: data.is_public,
+        show_author: data.show_author,
         updated_at: data.updated_at,
         deleted_at: data.deleted_at ?? null,
       },

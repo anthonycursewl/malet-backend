@@ -29,4 +29,9 @@ export class CreateNoteDto {
   @IsOptional()
   @IsBoolean()
   is_public?: boolean;
+
+  /** `false` oculta el autor en la vista pública. Por defecto `true`. */
+  @IsOptional()
+  @IsBoolean()
+  show_author?: boolean;
 }

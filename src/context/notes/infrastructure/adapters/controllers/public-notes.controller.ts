@@ -4,6 +4,7 @@ import {
   NOTES_USECASE,
   NotesUseCase,
 } from '../../../domain/ports/in/notes.usecase';
+import { normalizeWikiLinkTitle } from '../../../domain/wiki-links';
 
 /**
  * Lectura **pública** de una nota (sin JWT). Solo responde si la nota está
@@ -20,8 +21,10 @@ export class PublicNotesController {
   @Throttle({ default: { limit: 60, ttl: 60000 } })
   @Get(':id')
   async get(@Param('id') id: string) {
-    const { note, author } = await this.notesUseCase.getPublicById(id);
+    const { note, author, links, backlinks } =
+      await this.notesUseCase.getPublicById(id);
     const data = note.toPrimitives();
+    const summary = note.toSummary();
 
     return {
       id: data.id,
@@ -29,9 +32,33 @@ export class PublicNotesController {
       content: data.content,
       pinned: data.pinned,
       is_public: data.is_public,
+      show_author: data.show_author,
       created_at: data.created_at,
       updated_at: data.updated_at,
       author,
+      // Campos de artículo (aditivos): el extracto y el conteo ya se calculan
+      // para la lista y sirven para previews/SEO.
+      excerpt: summary.excerpt,
+      word_count: summary.word_count,
+      // `[[Título]]` navegables: solo destinos públicos y no borrados.
+      links: links.map((link) => ({
+        raw_title: link.raw_title,
+        alias: link.alias,
+        target_note_id: link.target_note_id,
+        normalized_title: normalizeWikiLinkTitle(link.raw_title),
+      })),
+      /** Título normalizado → id de la nota destino pública. */
+      linkMap: Object.fromEntries(
+        links.map((link) => [
+          normalizeWikiLinkTitle(link.raw_title),
+          link.target_note_id,
+        ]),
+      ),
+      backlinks: backlinks.map((backlink) => ({
+        id: backlink.getId(),
+        title: backlink.getTitle(),
+        updated_at: backlink.getUpdatedAt(),
+      })),
     };
   }
 }

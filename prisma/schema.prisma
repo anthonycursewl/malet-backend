@@ -791,6 +791,8 @@ model notes {
   pinned     Boolean   @default(false)
   /// `true` expone la nota en la ruta pública de solo lectura.
   is_public  Boolean   @default(false)
+  /// `false` oculta el autor en la página pública (solo se ve el contenido).
+  show_author Boolean  @default(true)
   created_at DateTime  @default(now()) @db.Timestamptz(6)
   updated_at DateTime  @default(now()) @db.Timestamptz(6)
   deleted_at DateTime? @db.Timestamptz(6)
@@ -799,6 +801,9 @@ model notes {
 
   outgoing_links note_links[] @relation("note_link_source")
   incoming_links note_links[] @relation("note_link_target")
+
+  views  note_views[]
+  events note_events[]
 
   @@index([user_id, pinned, updated_at])
   @@index([deleted_at])
@@ -824,4 +829,60 @@ model note_links {
   @@unique([source_note_id, raw_title])
   @@index([user_id, target_note_id])
   @@index([source_note_id])
+}
+
+/// Vista de una nota pública (analítica agregada; sin JWT).
+model note_views {
+  id              String   @id @db.VarChar(255)
+  note_id         String   @db.VarChar(255)
+  /// Identificador anónimo persistido por el cliente (localStorage).
+  visitor_id      String?  @db.VarChar(128)
+  /// Identificador de la sesión de navegación.
+  session_id      String?  @db.VarChar(128)
+  viewed_at       DateTime @default(now()) @db.Timestamptz(6)
+  last_seen_at    DateTime @default(now()) @db.Timestamptz(6)
+  /// Tiempo visible acumulado (se guarda el máximo reportado).
+  duration_ms     Int      @default(0)
+  /// Profundidad de scroll reportada (0-100).
+  scroll_depth    Int      @default(0)
+  country         String?  @db.VarChar(2)
+  region          String?  @db.VarChar(255)
+  city            String?  @db.VarChar(255)
+  isp             String?  @db.VarChar(255)
+  asn             String?  @db.VarChar(64)
+  ip              String?  @db.VarChar(64)
+  user_agent      String?  @db.Text
+  device_type     String?  @db.VarChar(16)
+  browser         String?  @db.VarChar(64)
+  browser_version String?  @db.VarChar(32)
+  os              String?  @db.VarChar(64)
+  referrer        String?  @db.Text
+  language        String?  @db.VarChar(32)
+  screen          String?  @db.VarChar(32)
+  metadata        Json?
+
+  note   notes         @relation(fields: [note_id], references: [id], onDelete: Cascade)
+  events note_events[]
+
+  @@index([note_id, viewed_at])
+  @@index([visitor_id])
+}
+
+/// Eventos de interacción dentro de una vista (click, copia, enlace…).
+model note_events {
+  id          String   @id @db.VarChar(255)
+  view_id     String   @db.VarChar(255)
+  note_id     String   @db.VarChar(255)
+  /// click | copy | link | share | scroll
+  type        String   @db.VarChar(16)
+  target      String?  @db.VarChar(512)
+  label       String?  @db.VarChar(255)
+  occurred_at DateTime @default(now()) @db.Timestamptz(6)
+  metadata    Json?
+
+  view note_views @relation(fields: [view_id], references: [id], onDelete: Cascade)
+  note notes      @relation(fields: [note_id], references: [id], onDelete: Cascade)
+
+  @@index([note_id, occurred_at])
+  @@index([view_id])
 }

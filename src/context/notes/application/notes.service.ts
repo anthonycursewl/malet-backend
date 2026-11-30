@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -7,17 +8,35 @@ import {
 import {
   ListNotesFilters,
   NoteDetailResult,
+  NoteImageResult,
   NotesUseCase,
+  PublicNoteDetailResult,
 } from '../domain/ports/in/notes.usecase';
 import {
   NOTE_REPOSITORY_PORT,
   NoteLinkTarget,
   NoteRepository,
-  PublicNoteResult,
 } from '../domain/ports/out/note.repository';
 import { Note } from '../domain/entities/note.entity';
 import { NoteGraph } from '../domain/graph';
-import { extractWikiLinks, rewriteWikiLinkTitle } from '../domain/wiki-links';
+import {
+  FILE_STORAGE_PORT,
+  FileStoragePort,
+} from 'src/shared/infrastructure/file-storage/file-storage.port';
+import {
+  IMAGE_PROCESSOR_PORT,
+  ImageProcessorPort,
+} from 'src/shared/infrastructure/image-processing/image-processor.port';
+import {
+  NOTE_IMAGE_MAX_BYTES,
+  NOTE_IMAGE_MAX_WIDTH,
+  NOTE_IMAGE_QUALITY,
+} from '../domain/constants';
+import {
+  extractWikiLinks,
+  normalizeWikiLinkTitle,
+  rewriteWikiLinkTitle,
+} from '../domain/wiki-links';
 import { CreateNoteDto } from './dtos/create-note.dto';
 import { UpdateNoteDto } from './dtos/update-note.dto';
 
@@ -26,6 +45,10 @@ export class NotesService implements NotesUseCase {
   constructor(
     @Inject(NOTE_REPOSITORY_PORT)
     private readonly noteRepository: NoteRepository,
+    @Inject(FILE_STORAGE_PORT)
+    private readonly fileStorage: FileStoragePort,
+    @Inject(IMAGE_PROCESSOR_PORT)
+    private readonly imageProcessor: ImageProcessorPort,
   ) {}
 
   async list(filters: ListNotesFilters): Promise<Note[]> {
@@ -81,12 +104,69 @@ export class NotesService implements NotesUseCase {
     return this.noteRepository.getGraph(user_id, limit);
   }
 
-  async getPublicById(id: string): Promise<PublicNoteResult> {
+  async getPublicById(id: string): Promise<PublicNoteDetailResult> {
     const result = await this.noteRepository.findPublicById(id);
     if (!result) {
       throw new NotFoundException('Note not found');
     }
-    return result;
+
+    // El repositorio ya filtra destinos privados o borrados, así que la página
+    // pública nunca expone títulos ni ids de notas privadas.
+    const [links, backlinks] = await Promise.all([
+      this.noteRepository.findPublicLinksBySource(result.note.getId()),
+      this.noteRepository.findPublicBacklinks(result.note.getId()),
+    ]);
+
+    return { ...result, links, backlinks };
+  }
+
+  /**
+   * Imagen para insertar en una nota: se valida tipo/tamaño, se reencoda con
+   * el pipeline `sharp` compartido (máx. 1600 px de ancho, JPEG optimizado) y
+   * se guarda en el storage del backend. La URL devuelta es **absoluta**.
+   */
+  async uploadImage(
+    user_id: string,
+    file: Express.Multer.File,
+  ): Promise<NoteImageResult> {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('The image file is required');
+    }
+
+    if (!file.mimetype?.match(/^image\/(jpe?g|png|webp|gif)$/i)) {
+      throw new BadRequestException(
+        'Only image files are allowed (jpg, jpeg, png, webp, gif)',
+      );
+    }
+
+    if (typeof file.size === 'number' && file.size > NOTE_IMAGE_MAX_BYTES) {
+      throw new BadRequestException(
+        `The image must be ${NOTE_IMAGE_MAX_BYTES / (1024 * 1024)} MB or smaller`,
+      );
+    }
+
+    let resized;
+    try {
+      // El nombre original no se usa: el storage genera un UUID, y el prefijo
+      // controlado evita nombres arbitrarios o path traversal.
+      resized = await this.imageProcessor.resize(
+        { buffer: file.buffer, originalname: 'note-image' },
+        NOTE_IMAGE_MAX_WIDTH,
+        NOTE_IMAGE_QUALITY,
+      );
+    } catch {
+      throw new BadRequestException('The uploaded file is not a valid image');
+    }
+
+    const safeUserId = user_id.replace(/[^a-zA-Z0-9_-]/g, '') || 'unknown';
+    const url = await this.fileStorage.uploadFile({
+      file: resized.buffer,
+      fileName: resized.fileName,
+      mimeType: resized.mimeType,
+      folder: `notes/${safeUserId}`,
+    });
+
+    return { url, mime_type: resized.mimeType };
   }
 
   async create(user_id: string, dto: CreateNoteDto): Promise<Note> {
@@ -99,6 +179,7 @@ export class NotesService implements NotesUseCase {
         content: dto.content,
         pinned: dto.pinned,
         is_public: dto.is_public,
+        show_author: dto.show_author,
       }),
     );
 
@@ -193,14 +274,17 @@ export class NotesService implements NotesUseCase {
    * reemplaza las filas de la nota fuente. Ignora autoenlaces.
    */
   private async syncLinks(note: Note): Promise<void> {
-    const selfTitle = note.getTitle().trim().toLowerCase();
+    const selfTitle = normalizeWikiLinkTitle(note.getTitle());
     const parsed = extractWikiLinks(note.getContent()).filter(
-      (link) => link.raw_title.trim().toLowerCase() !== selfTitle,
+      (link) => normalizeWikiLinkTitle(link.raw_title) !== selfTitle,
     );
 
     const targets = await this.noteRepository.findTitles(note.getUserId());
     const byTitle = new Map(
-      targets.map((target) => [target.title.trim().toLowerCase(), target.id]),
+      targets.map((target) => [
+        normalizeWikiLinkTitle(target.title),
+        target.id,
+      ]),
     );
 
     await this.noteRepository.replaceLinks(
@@ -209,7 +293,8 @@ export class NotesService implements NotesUseCase {
       parsed.map((link) => ({
         raw_title: link.raw_title,
         alias: link.alias,
-        target_note_id: byTitle.get(link.raw_title.toLowerCase()) ?? null,
+        target_note_id:
+          byTitle.get(normalizeWikiLinkTitle(link.raw_title)) ?? null,
       })),
     );
   }

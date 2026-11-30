@@ -8,6 +8,7 @@ export interface NotePrimitives {
   content: string;
   pinned: boolean;
   is_public: boolean;
+  show_author: boolean;
   created_at: Date;
   updated_at: Date;
   deleted_at?: Date | null;
@@ -21,6 +22,7 @@ export interface NoteSummaryPrimitives {
   word_count: number;
   pinned: boolean;
   is_public: boolean;
+  show_author: boolean;
   created_at: Date;
   updated_at: Date;
 }
@@ -31,6 +33,7 @@ export interface NoteCreateInput {
   content?: string;
   pinned?: boolean;
   is_public?: boolean;
+  show_author?: boolean;
 }
 
 export interface NoteUpdateInput {
@@ -38,6 +41,7 @@ export interface NoteUpdateInput {
   content?: string;
   pinned?: boolean;
   is_public?: boolean;
+  show_author?: boolean;
 }
 
 /** Enlace saliente de una nota, tal como quedó guardado. */
@@ -99,6 +103,7 @@ export class Note {
   private readonly content: string;
   private readonly pinned: boolean;
   private readonly is_public: boolean;
+  private readonly show_author: boolean;
   private readonly created_at: Date;
   private readonly updated_at: Date;
   private readonly deleted_at: Date | null;
@@ -110,6 +115,7 @@ export class Note {
     content: string,
     pinned: boolean,
     is_public: boolean,
+    show_author: boolean,
     created_at: Date,
     updated_at: Date,
     deleted_at: Date | null,
@@ -120,6 +126,7 @@ export class Note {
     this.content = content;
     this.pinned = pinned;
     this.is_public = is_public;
+    this.show_author = show_author;
     this.created_at = created_at;
     this.updated_at = updated_at;
     this.deleted_at = deleted_at;
@@ -134,6 +141,7 @@ export class Note {
       data.content ?? '',
       data.pinned === true,
       data.is_public === true,
+      data.show_author !== false,
       now,
       now,
       null,
@@ -148,6 +156,7 @@ export class Note {
       primitives.content,
       primitives.pinned === true,
       primitives.is_public === true,
+      primitives.show_author !== false,
       primitives.created_at,
       primitives.updated_at,
       primitives.deleted_at ?? null,
@@ -162,6 +171,7 @@ export class Note {
       content: this.content,
       pinned: this.pinned,
       is_public: this.is_public,
+      show_author: this.show_author,
       created_at: this.created_at,
       updated_at: this.updated_at,
       deleted_at: this.deleted_at,
@@ -177,6 +187,7 @@ export class Note {
       word_count: noteWordCount(this.content),
       pinned: this.pinned,
       is_public: this.is_public,
+      show_author: this.show_author,
       created_at: this.created_at,
       updated_at: this.updated_at,
     };
@@ -206,6 +217,15 @@ export class Note {
     return this.is_public;
   }
 
+  /** `false` oculta el autor en la página pública. */
+  isAuthorVisible(): boolean {
+    return this.show_author;
+  }
+
+  getShowAuthor(): boolean {
+    return this.show_author;
+  }
+
   getCreatedAt(): Date {
     return this.created_at;
   }
@@ -231,6 +251,7 @@ export class Note {
       data.content !== undefined ? data.content : this.content,
       data.pinned !== undefined ? data.pinned : this.pinned,
       data.is_public !== undefined ? data.is_public : this.is_public,
+      data.show_author !== undefined ? data.show_author : this.show_author,
       this.created_at,
       new Date(),
       this.deleted_at,
@@ -246,6 +267,7 @@ export class Note {
       this.content,
       this.pinned,
       this.is_public,
+      this.show_author,
       this.created_at,
       now,
       now,
@@ -260,6 +282,7 @@ export class Note {
       this.content,
       this.pinned,
       this.is_public,
+      this.show_author,
       this.created_at,
       new Date(),
       null,
