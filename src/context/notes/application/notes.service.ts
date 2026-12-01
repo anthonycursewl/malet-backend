@@ -40,6 +40,25 @@ import {
 import { CreateNoteDto } from './dtos/create-note.dto';
 import { UpdateNoteDto } from './dtos/update-note.dto';
 
+/**
+ * URLs de imagen dentro del Markdown de una nota. Se usan para borrar los
+ * objetos del storage cuando la nota se elimina definitivamente.
+ */
+function extractImageUrls(content: string): string[] {
+  const urls = new Set<string>();
+  const markdown = /!\[[^\]]*\]\(\s*<?(https?:\/\/[^\s)>]+)>?\s*(?:"[^"]*")?\s*\)/g;
+  const html = /<img[^>]+src=["'](https?:\/\/[^"']+)["']/gi;
+
+  for (const match of content.matchAll(markdown)) {
+    if (match[1]) urls.add(match[1]);
+  }
+  for (const match of content.matchAll(html)) {
+    if (match[1]) urls.add(match[1]);
+  }
+
+  return [...urls];
+}
+
 @Injectable()
 export class NotesService implements NotesUseCase {
   constructor(
@@ -247,7 +266,14 @@ export class NotesService implements NotesUseCase {
 
   async hardDelete(user_id: string, id: string): Promise<void> {
     const note = await this.getById(user_id, id, true);
+    const imageUrls = extractImageUrls(note.getContent());
     await this.noteRepository.hardDelete(note.getId());
+
+    // Best-effort: la nota ya no existe, pero no queremos dejar imágenes
+    // públicas accesibles por URL después del borrado definitivo.
+    await Promise.allSettled(
+      imageUrls.map((url) => this.fileStorage.deleteFile(url)),
+    );
   }
 
   /** Títulos únicos por usuario (case-insensitive; vacío se permite). */

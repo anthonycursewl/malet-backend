@@ -15,6 +15,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import {
@@ -97,6 +98,7 @@ export class NotesController {
    * página pública. Campo multipart: `file`.
    */
   @Post('images')
+  @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
   @UseFilters(NoteImageSizeFilter)
   @UseInterceptors(NOTE_IMAGE_INTERCEPTOR)
   async uploadImage(

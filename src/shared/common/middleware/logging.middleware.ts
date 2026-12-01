@@ -12,7 +12,27 @@ const SENSITIVE_FIELDS = [
   'apiKey',
   'smtp_password',
   'SMTP_PASSWORD',
+  // Datos personales o contenido que no debe quedar en logs.
+  'content',
+  'title',
+  'body',
+  'visitorid',
+  'visitor_id',
+  'sessionid',
+  'session_id',
+  'referrer',
+  'ip',
+  'label',
+  'target',
+  'email',
+  'phone',
+  'address',
 ];
+
+const isProduction = () => process.env.NODE_ENV === 'production';
+const logBodies = () =>
+  !isProduction() && process.env.LOG_REQUEST_BODIES === 'true';
+const logPii = () => !isProduction() || process.env.LOG_HTTP_PII === 'true';
 
 function sanitizeBody(body: any): any {
   if (!body || typeof body !== 'object') return body;
@@ -32,28 +52,31 @@ export class LoggingMiddleware implements NestMiddleware {
   private logger = new Logger('HTTP');
 
   use(req: Request, res: Response, next: NextFunction) {
-    const { method, originalUrl, ip } = req;
-    const userAgent = req.get('user-agent') || '';
+    const { method } = req;
+    // `req.path` no incluye query: evita guardar búsquedas o tokens.
+    const path = req.path || req.url;
     const startTime = Date.now();
 
-    this.logger.log(
-      `${method} ${originalUrl} - IP: ${ip} - User-Agent: ${userAgent}`,
-    );
+    const requestMeta = logPii()
+      ? ` - IP: ${req.ip} - User-Agent: ${req.get('user-agent') || ''}`
+      : '';
+    this.logger.log(`${method} ${path}${requestMeta}`);
 
     if (
+      logBodies() &&
       ['POST', 'PUT', 'PATCH'].includes(method) &&
-      Object.keys(req.body).length > 0
+      Object.keys(req.body ?? {}).length > 0
     ) {
       this.logger.debug(
         'Request Body: ' + JSON.stringify(sanitizeBody(req.body), null, 2),
       );
     }
 
-    if (Object.keys(req.query).length > 0) {
+    if (!isProduction() && Object.keys(req.query).length > 0) {
       this.logger.debug('Query: ' + JSON.stringify(req.query, null, 2));
     }
 
-    if (Object.keys(req.params).length > 0) {
+    if (!isProduction() && Object.keys(req.params).length > 0) {
       this.logger.debug('Params: ' + JSON.stringify(req.params, null, 2));
     }
 
@@ -63,7 +86,7 @@ export class LoggingMiddleware implements NestMiddleware {
       const responseTime = Date.now() - startTime;
 
       this.logger.log(
-        `${method} ${originalUrl} - ${statusCode} - ${contentLength}b - ${responseTime}ms`,
+        `${method} ${path} - ${statusCode} - ${contentLength}b - ${responseTime}ms`,
       );
     });
 

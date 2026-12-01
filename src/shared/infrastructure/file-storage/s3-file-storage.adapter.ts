@@ -78,18 +78,23 @@ export class S3FileStorageAdapter implements FileStoragePort {
     if (!fileUrl) return;
 
     try {
-      // Intentar extraer la key.
-      // Si usamos custom domain: https://cdn.misitio.com/uploads/archivo.jpg -> key: uploads/archivo.jpg
-      let key = '';
-
-      if (this.publicUrl && fileUrl.startsWith(this.publicUrl)) {
-        key = fileUrl.replace(this.publicUrl, '');
-        if (key.startsWith('/')) key = key.substring(1);
-      } else {
-        // Fallback simple
-        const url = new URL(fileUrl);
-        key = url.pathname.substring(1);
+      // Solo se borran objetos de nuestro bucket/CDN. Una URL externa dentro
+      // del Markdown no debe traducirse en un `DeleteObject` arbitrario.
+      const prefixes: string[] = [];
+      if (this.publicUrl) {
+        prefixes.push(
+          `${this.publicUrl.endsWith('/') ? this.publicUrl : `${this.publicUrl}/`}`,
+        );
       }
+      prefixes.push(
+        `https://${this.bucketName}.s3.${this.region}.amazonaws.com/`,
+      );
+
+      const prefix = prefixes.find((value) => fileUrl.startsWith(value));
+      if (!prefix) return;
+
+      const key = fileUrl.slice(prefix.length);
+      if (!key) return;
 
       const command = new DeleteObjectCommand({
         Bucket: this.bucketName,

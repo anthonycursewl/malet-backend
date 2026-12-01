@@ -9,7 +9,11 @@ export class SharpImageProcessorAdapter implements ImageProcessorPort {
     maxWidth: number,
     quality = 82,
   ): Promise<ProcessedImage> {
-    const buffer = await sharp(file.buffer)
+    const buffer = await sharp(file.buffer, {
+      // Evita bombas de descompresión: 40 MP acota la memoria de `sharp`.
+      limitInputPixels: 40_000_000,
+      failOn: 'error',
+    })
       // Respeta la orientación de la cámara (EXIF) antes de redimensionar.
       .rotate()
       .resize({ width: maxWidth, withoutEnlargement: true })
