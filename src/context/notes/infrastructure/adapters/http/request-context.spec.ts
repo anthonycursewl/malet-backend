@@ -8,26 +8,47 @@ const makeRequest = (headers: Record<string, string>, ip?: string) =>
   }) as any;
 
 describe('request-context', () => {
-  it('takes the first valid IP from x-forwarded-for', () => {
-    const req = makeRequest({
-      'x-forwarded-for': '203.0.113.9, 10.0.0.1',
-      'cf-connecting-ip': '198.51.100.4',
-    });
+  const previousCdnFlag = process.env.TRUST_CDN_HEADERS;
 
-    expect(clientIp(req)).toBe('203.0.113.9');
+  afterEach(() => {
+    if (previousCdnFlag === undefined) {
+      delete process.env.TRUST_CDN_HEADERS;
+    } else {
+      process.env.TRUST_CDN_HEADERS = previousCdnFlag;
+    }
   });
 
-  it('falls back to cf-connecting-ip and then req.ip', () => {
-    expect(
-      clientIp(
-        makeRequest({
-          'x-forwarded-for': 'not-an-ip',
-          'cf-connecting-ip': '198.51.100.4',
-        }),
-      ),
-    ).toBe('198.51.100.4');
+  it('ignores client-supplied x-forwarded-for and uses req.ip', () => {
+    const req = makeRequest(
+      {
+        'x-forwarded-for': '203.0.113.9, 10.0.0.1',
+        'cf-connecting-ip': '198.51.100.4',
+      },
+      '192.0.2.10',
+    );
 
-    expect(clientIp(makeRequest({}, '192.0.2.10'))).toBe('192.0.2.10');
+    expect(clientIp(req)).toBe('192.0.2.10');
+  });
+
+  it('only accepts cf-connecting-ip when the CDN trust flag is on', () => {
+    const req = makeRequest(
+      { 'cf-connecting-ip': '198.51.100.4' },
+      '192.0.2.10',
+    );
+
+    expect(clientIp(req)).toBe('192.0.2.10');
+
+    process.env.TRUST_CDN_HEADERS = 'true';
+    expect(clientIp(req)).toBe('198.51.100.4');
+  });
+
+  it('falls back to the socket address when req.ip is missing', () => {
+    const req = {
+      headers: {},
+      socket: { remoteAddress: '192.0.2.44' },
+    } as any;
+
+    expect(clientIp(req)).toBe('192.0.2.44');
   });
 
   it('normalizes bracketed IPv6 and IPv4 with port', () => {
@@ -36,20 +57,23 @@ describe('request-context', () => {
     expect(normalizeIp('garbage')).toBeNull();
   });
 
-  it('builds the visitor context from CDN headers only', () => {
+  it('builds the visitor context from trusted network data', () => {
     const context = buildVisitorContext(
-      makeRequest({
-        'x-forwarded-for': '203.0.113.9',
-        'user-agent': 'Mozilla/5.0',
-        'cf-ipcountry': 've',
-        'cf-region': 'Lara',
-        'cf-ipcity': 'Barquisimeto',
-        'cf-asn': '8048',
-      }),
+      makeRequest(
+        {
+          'x-forwarded-for': '203.0.113.9',
+          'user-agent': 'Mozilla/5.0',
+          'cf-ipcountry': 've',
+          'cf-region': 'Lara',
+          'cf-ipcity': 'Barquisimeto',
+          'cf-asn': '8048',
+        },
+        '192.0.2.10',
+      ),
     );
 
     expect(context).toEqual({
-      ip: '203.0.113.9',
+      ip: '192.0.2.10',
       user_agent: 'Mozilla/5.0',
       country: 'VE',
       region: 'Lara',

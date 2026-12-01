@@ -845,6 +845,12 @@ model note_views {
   duration_ms     Int      @default(0)
   /// Profundidad de scroll reportada (0-100).
   scroll_depth    Int      @default(0)
+  /// Hash HMAC de la IP (nunca la IP cruda) para deduplicación y reputación.
+  ip_hash         String?  @db.VarChar(64)
+  /// Ventana de deduplicación (30 min) para agrupar recargas del mismo visitante.
+  dedup_bucket    DateTime? @db.Timestamptz(6)
+  /// `false` para vistas descartadas por abuso o sin señales de lectura real.
+  is_valid        Boolean  @default(true)
   country         String?  @db.VarChar(2)
   region          String?  @db.VarChar(255)
   city            String?  @db.VarChar(255)
@@ -866,6 +872,9 @@ model note_views {
 
   @@index([note_id, viewed_at])
   @@index([visitor_id])
+  @@index([ip_hash, viewed_at])
+  @@index([viewed_at])
+  @@unique([note_id, ip_hash, dedup_bucket])
 }
 
 /// Eventos de interacción dentro de una vista (click, copia, enlace…).

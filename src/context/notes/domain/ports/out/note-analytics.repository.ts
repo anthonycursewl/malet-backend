@@ -23,6 +23,8 @@ export interface NoteViewCreateInput {
   os: string | null;
   viewed_at: Date;
   last_seen_at: Date;
+  ip_hash: string | null;
+  dedup_bucket: Date | null;
 }
 
 /** Vista ya guardada, para validar que pertenece a la nota. */
@@ -30,6 +32,7 @@ export interface NoteViewSnapshot {
   id: string;
   duration_ms: number;
   scroll_depth: number;
+  viewed_at: Date;
 }
 
 export interface NoteViewUpdatePatch {
@@ -113,6 +116,9 @@ export interface NoteAnalyticsRepository {
   findView(note_id: string, view_id: string): Promise<NoteViewSnapshot | null>;
 
   updateView(view_id: string, patch: NoteViewUpdatePatch): Promise<void>;
+
+  /** Total de eventos guardados para una vista (cuota anti-abuso). */
+  countEvents(view_id: string): Promise<number>;
 
   /** Inserta los eventos y actualiza `last_seen_at` en una transacción. */
   createEvents(

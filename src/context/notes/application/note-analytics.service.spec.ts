@@ -63,6 +63,7 @@ describe('NoteAnalyticsService', () => {
       createView: jest.fn().mockResolvedValue({ id: 'view-1' }),
       findView: jest.fn(),
       updateView: jest.fn().mockResolvedValue(undefined),
+      countEvents: jest.fn().mockResolvedValue(0),
       createEvents: jest.fn().mockResolvedValue(2),
       getAnalytics: jest.fn().mockResolvedValue(analyticsData),
       deleteViewsOlderThan: jest.fn().mockResolvedValue(3),
@@ -110,6 +111,8 @@ describe('NoteAnalyticsService', () => {
           device_type: 'mobile',
           browser: 'Mobile Safari',
           os: 'iOS',
+          ip_hash: expect.stringMatching(/^[a-f0-9]{32}$/),
+          dedup_bucket: expect.any(Date),
         }),
       );
     });
@@ -130,6 +133,7 @@ describe('NoteAnalyticsService', () => {
         id: 'view-1',
         duration_ms: 1000,
         scroll_depth: 10,
+        viewed_at: new Date(Date.now() - 10_000),
       });
 
       await service.updateView('note-1', 'view-1', {
@@ -148,6 +152,7 @@ describe('NoteAnalyticsService', () => {
         id: 'view-1',
         duration_ms: 9000,
         scroll_depth: 80,
+        viewed_at: new Date(Date.now() - 20_000),
       });
 
       await service.updateView('note-1', 'view-1', { duration_ms: 1000 });
@@ -161,6 +166,7 @@ describe('NoteAnalyticsService', () => {
         id: 'view-1',
         duration_ms: 500,
         scroll_depth: 10,
+        viewed_at: new Date(Date.now() - 10_000),
       });
 
       await service.updateView('note-1', 'view-1', {
@@ -170,6 +176,23 @@ describe('NoteAnalyticsService', () => {
 
       expect(repository.updateView.mock.calls[0][1].duration_ms).toBe(500);
       expect(repository.updateView.mock.calls[0][1].scroll_depth).toBe(100);
+    });
+
+    it('caps an implausible duration to the elapsed time', async () => {
+      repository.findView.mockResolvedValue({
+        id: 'view-1',
+        duration_ms: 0,
+        scroll_depth: 0,
+        viewed_at: new Date(Date.now() - 10_000),
+      });
+
+      await service.updateView('note-1', 'view-1', {
+        duration_ms: 86_400_000,
+      });
+
+      const duration = repository.updateView.mock.calls[0][1].duration_ms;
+      expect(duration).toBeGreaterThanOrEqual(10_000);
+      expect(duration).toBeLessThanOrEqual(15_100);
     });
 
     it('404s when the view does not belong to the note', async () => {
@@ -197,11 +220,12 @@ describe('NoteAnalyticsService', () => {
         id: 'view-1',
         duration_ms: 0,
         scroll_depth: 0,
+        viewed_at: new Date(Date.now() - 10_000),
       });
     });
 
     it('inserts the batch and touches the view', async () => {
-      const at = new Date('2026-11-30T10:00:00.000Z');
+      const at = new Date();
 
       const inserted = await service.addEvents('note-1', 'view-1', [
         { type: 'click', target: '#cta', label: 'Comprar', occurred_at: at },
@@ -249,6 +273,31 @@ describe('NoteAnalyticsService', () => {
       expect(repository.createEvents).not.toHaveBeenCalled();
     });
 
+    it('replaces an occurred_at outside the accepted window', async () => {
+      const before = Date.now();
+
+      await service.addEvents('note-1', 'view-1', [
+        {
+          type: 'click',
+          occurred_at: new Date('2020-01-01T00:00:00.000Z'),
+        },
+      ]);
+
+      const [events] = repository.createEvents.mock.calls[0];
+      const occurredAt = events[0].occurred_at.getTime();
+      expect(occurredAt).toBeGreaterThanOrEqual(before - 5_000);
+      expect(occurredAt).toBeLessThanOrEqual(Date.now() + 5_000);
+    });
+
+    it('rejects events when the view reached the quota', async () => {
+      repository.countEvents.mockResolvedValue(500);
+
+      await expect(
+        service.addEvents('note-1', 'view-1', [{ type: 'click' }]),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(repository.createEvents).not.toHaveBeenCalled();
+    });
+
     it('404s for a view from another note', async () => {
       repository.findView.mockResolvedValue(null);
 
@@ -287,7 +336,7 @@ describe('NoteAnalyticsService', () => {
             browser: 'Chrome',
             os: 'Android',
             isp: null,
-            ip: '203.0.113.5',
+            ip: '203.0.113.0',
             durationMs: 1200,
             scrollDepth: 50,
             referrer: null,

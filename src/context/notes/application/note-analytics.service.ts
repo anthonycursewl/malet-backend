@@ -17,11 +17,26 @@ import {
   NoteAnalyticsRepository,
 } from '../domain/ports/out/note-analytics.repository';
 import { parseUserAgent } from '../domain/user-agent';
+import {
+  hashIp,
+  maskIp,
+  trimUrl,
+} from 'src/shared/common/http/client-ip';
 
 /** Rango por defecto y máximo de la analítica. */
 const DEFAULT_RANGE_DAYS = 30;
 const MAX_RANGE_DAYS = 365;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Ventana de deduplicación de vistas por nota + IP. */
+const DEDUP_WINDOW_MS = 30 * 60 * 1000;
+/** Margen de reloj aceptado al comparar la duración reportada. */
+const DURATION_GRACE_MS = 5 * 1000;
+/** Ventana de aceptación de `occurred_at` para eventos. */
+const EVENT_PAST_WINDOW_MS = 5 * 60 * 1000;
+const EVENT_FUTURE_WINDOW_MS = 5 * 1000;
+/** Cuota total de eventos por vista. */
+const MAX_NOTE_EVENTS_PER_VIEW = 500;
 
 export const NOTE_EVENT_TYPES = [
   'click',
@@ -38,6 +53,22 @@ const EVENT_TYPE_SET = new Set<string>(NOTE_EVENT_TYPES);
 const truncate = (value: string | undefined, max: number): string | null => {
   const trimmed = (value ?? '').trim();
   return trimmed ? trimmed.slice(0, max) : null;
+};
+
+/** Inicio de la ventana de deduplicación que contiene `date`. */
+const dedupBucket = (date: Date): Date =>
+  new Date(Math.floor(date.getTime() / DEDUP_WINDOW_MS) * DEDUP_WINDOW_MS);
+
+/** `occurred_at` fuera de una ventana razonable se sustituye por `now`. */
+const clampOccurredAt = (value: Date | undefined, now: Date): Date => {
+  if (!value) return now;
+
+  const time = value.getTime();
+  if (Number.isNaN(time)) return now;
+
+  const min = now.getTime() - EVENT_PAST_WINDOW_MS;
+  const max = now.getTime() + EVENT_FUTURE_WINDOW_MS;
+  return time >= min && time <= max ? value : now;
 };
 
 /**
@@ -78,6 +109,7 @@ export class NoteAnalyticsService implements NoteAnalyticsUseCase {
 
     const now = new Date();
     const parsed = parseUserAgent(context.user_agent);
+    const ipHash = hashIp(context.ip);
     const view = await this.analyticsRepository.createView({
       note_id,
       visitor_id: truncate(input.visitor_id, 128),
@@ -89,7 +121,7 @@ export class NoteAnalyticsService implements NoteAnalyticsUseCase {
       city: truncate(context.city ?? undefined, 255),
       isp: truncate(context.isp ?? undefined, 255),
       asn: truncate(context.asn ?? undefined, 64),
-      referrer: truncate(input.referrer, 2048),
+      referrer: trimUrl(input.referrer),
       language: truncate(input.language, 32),
       screen: truncate(input.screen, 32),
       device_type: parsed.device_type,
@@ -98,6 +130,8 @@ export class NoteAnalyticsService implements NoteAnalyticsUseCase {
       os: parsed.os,
       viewed_at: now,
       last_seen_at: now,
+      ip_hash: ipHash,
+      dedup_bucket: ipHash ? dedupBucket(now) : null,
     });
 
     return { viewId: view.id };
@@ -117,17 +151,27 @@ export class NoteAnalyticsService implements NoteAnalyticsUseCase {
       throw new NotFoundException('View not found');
     }
 
-    const duration =
+    const now = new Date();
+    const elapsed = Math.max(
+      0,
+      now.getTime() - view.viewed_at.getTime(),
+    );
+    const maxDuration = elapsed + DURATION_GRACE_MS;
+    const requested =
       input.duration_ms !== undefined
-        ? Math.max(view.duration_ms, input.duration_ms, 0)
+        ? Math.max(0, input.duration_ms)
         : view.duration_ms;
+    const duration = Math.min(
+      Math.max(view.duration_ms, requested),
+      maxDuration,
+    );
     const scroll =
       input.scroll_depth !== undefined
         ? Math.min(100, Math.max(0, input.scroll_depth))
         : view.scroll_depth;
 
     await this.analyticsRepository.updateView(view_id, {
-      last_seen_at: new Date(),
+      last_seen_at: now,
       duration_ms: duration,
       scroll_depth: scroll,
     });
@@ -154,20 +198,40 @@ export class NoteAnalyticsService implements NoteAnalyticsUseCase {
     }
 
     const now = new Date();
-    const normalized = events.map((event) => {
-      if (!EVENT_TYPE_SET.has(event.type)) {
-        throw new BadRequestException(`Unsupported event type: ${event.type}`);
-      }
+    const existing = await this.analyticsRepository.countEvents(view_id);
+    const remaining = Math.max(0, MAX_NOTE_EVENTS_PER_VIEW - existing);
+    if (remaining === 0) {
+      throw new BadRequestException(
+        'This view reached the maximum number of events',
+      );
+    }
 
-      return {
+    const seen = new Set<string>();
+    const normalized = events
+      .filter((event) => {
+        if (!EVENT_TYPE_SET.has(event.type)) {
+          throw new BadRequestException(
+            `Unsupported event type: ${event.type}`,
+          );
+        }
+
+        // Deduplica el mismo evento repetido dentro del lote.
+        const key = `${event.type}|${event.target ?? ''}|${event.label ?? ''}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, remaining)
+      .map((event) => ({
         view_id,
         note_id,
         type: event.type,
         target: truncate(event.target, 512),
         label: truncate(event.label, 255),
-        occurred_at: event.occurred_at ?? now,
-      };
-    });
+        occurred_at: clampOccurredAt(event.occurred_at, now),
+      }));
+
+    if (normalized.length === 0) return 0;
 
     return this.analyticsRepository.createEvents(normalized, view_id, now);
   }
@@ -248,10 +312,11 @@ export class NoteAnalyticsService implements NoteAnalyticsUseCase {
         browser: view.browser,
         os: view.os,
         isp: view.isp,
-        ip: view.ip,
+        // Nunca se entrega la IP completa del visitante al dueño de la nota.
+        ip: maskIp(view.ip),
         durationMs: view.duration_ms,
         scrollDepth: view.scroll_depth,
-        referrer: view.referrer,
+        referrer: trimUrl(view.referrer),
       })),
     };
   }

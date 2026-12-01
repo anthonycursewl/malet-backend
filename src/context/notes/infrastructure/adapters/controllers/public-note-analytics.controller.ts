@@ -36,7 +36,10 @@ export class PublicNoteAnalyticsController {
     private readonly analytics: NoteAnalyticsUseCase,
   ) {}
 
-  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  @Throttle({
+    default: { limit: 10, ttl: 60_000 },
+    long: { limit: 60, ttl: 3_600_000 },
+  })
   @Post(':id/views')
   async startView(
     @Param('id') id: string,
@@ -58,7 +61,10 @@ export class PublicNoteAnalyticsController {
     return { viewId: result.viewId };
   }
 
-  @Throttle({ default: { limit: 120, ttl: 60000 } })
+  @Throttle({
+    default: { limit: 30, ttl: 60_000 },
+    long: { limit: 200, ttl: 3_600_000 },
+  })
   @Patch(':id/views/:viewId')
   async updateView(
     @Param('id') id: string,
@@ -73,7 +79,10 @@ export class PublicNoteAnalyticsController {
     return { success: true };
   }
 
-  @Throttle({ default: { limit: 120, ttl: 60000 } })
+  @Throttle({
+    default: { limit: 60, ttl: 60_000 },
+    long: { limit: 300, ttl: 3_600_000 },
+  })
   @Post(':id/views/:viewId/events')
   async addEvents(
     @Param('id') id: string,

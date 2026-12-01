@@ -1,27 +1,20 @@
 import { Injectable, ExecutionContext, Logger } from '@nestjs/common';
 import { ThrottlerGuard, ThrottlerException } from '@nestjs/throttler';
+import type { Request } from 'express';
+import { clientIp } from 'src/shared/common/http/client-ip';
 
 /**
- * Custom guard for rate limiting that handles correctly
- * the IPs when the application is behind a proxy (like Cloudflare, nginx, etc.)
+ * Rate limiting con la IP resuelta por el proxy de confianza.
+ *
+ * No se leen cabeceras como `x-forwarded-for` o `cf-connecting-ip` de forma
+ * directa: el cliente puede inyectarlas y rotar de identidad en cada request.
  */
 @Injectable()
 export class ThrottlerBehindProxyGuard extends ThrottlerGuard {
   private readonly logger = new Logger('RateLimiter');
 
   protected async getTracker(req: Record<string, any>): Promise<string> {
-    const cfIp = req.headers['cf-connecting-ip'];
-    const realIp = req.headers['x-real-ip'];
-    const forwardedFor = req.headers['x-forwarded-for'];
-
-    const ip =
-      cfIp ||
-      realIp ||
-      (forwardedFor ? forwardedFor.split(',')[0].trim() : null) ||
-      req.ip ||
-      'unknown';
-
-    return ip;
+    return clientIp(req as unknown as Request) ?? 'unknown';
   }
 
   protected async throwThrottlingException(
@@ -30,10 +23,10 @@ export class ThrottlerBehindProxyGuard extends ThrottlerGuard {
   ): Promise<void> {
     const request = context.switchToHttp().getRequest();
     const ip = await this.getTracker(request);
-    const path = request.originalUrl || request.url;
+    const path = request.path || request.url;
 
     this.logger.warn(
-      `🚫 Rate limit exceeded: IP=${ip}, Path=${path}, ` +
+      `⚠️ Rate limit exceeded: IP=${ip}, Path=${path}, ` +
         `Limit=${throttlerLimitDetail.limit}, TTL=${throttlerLimitDetail.ttl}ms`,
     );
 

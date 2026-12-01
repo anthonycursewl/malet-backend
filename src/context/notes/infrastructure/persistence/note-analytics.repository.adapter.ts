@@ -48,29 +48,50 @@ export class NoteAnalyticsRepositoryAdapter implements NoteAnalyticsRepository {
   }
 
   async createView(input: NoteViewCreateInput): Promise<{ id: string }> {
-    const created = await this.prisma.note_views.create({
-      data: {
-        id: randomUUID(),
-        note_id: input.note_id,
-        visitor_id: input.visitor_id,
-        session_id: input.session_id,
-        ip: input.ip,
-        user_agent: input.user_agent,
-        country: input.country,
-        region: input.region,
-        city: input.city,
-        isp: input.isp,
-        asn: input.asn,
-        referrer: input.referrer,
-        language: input.language,
-        screen: input.screen,
-        device_type: input.device_type,
-        browser: input.browser,
-        browser_version: input.browser_version,
-        os: input.os,
-        viewed_at: input.viewed_at,
-        last_seen_at: input.last_seen_at,
+    const data = {
+      note_id: input.note_id,
+      visitor_id: input.visitor_id,
+      session_id: input.session_id,
+      ip: input.ip,
+      user_agent: input.user_agent,
+      country: input.country,
+      region: input.region,
+      city: input.city,
+      isp: input.isp,
+      asn: input.asn,
+      referrer: input.referrer,
+      language: input.language,
+      screen: input.screen,
+      device_type: input.device_type,
+      browser: input.browser,
+      browser_version: input.browser_version,
+      os: input.os,
+      viewed_at: input.viewed_at,
+      last_seen_at: input.last_seen_at,
+      ip_hash: input.ip_hash,
+      dedup_bucket: input.dedup_bucket,
+    };
+
+    // Sin IP no hay deduplicación posible: se inserta una vista normal.
+    if (!input.ip_hash || !input.dedup_bucket) {
+      const created = await this.prisma.note_views.create({
+        data: { id: randomUUID(), ...data },
+        select: { id: true },
+      });
+      return { id: created.id };
+    }
+
+    // Recargas y reintentos dentro de la misma ventana reutilizan la vista.
+    const created = await this.prisma.note_views.upsert({
+      where: {
+        note_id_ip_hash_dedup_bucket: {
+          note_id: input.note_id,
+          ip_hash: input.ip_hash,
+          dedup_bucket: input.dedup_bucket,
+        },
       },
+      create: { id: randomUUID(), ...data },
+      update: { last_seen_at: input.last_seen_at },
       select: { id: true },
     });
 
@@ -83,8 +104,17 @@ export class NoteAnalyticsRepositoryAdapter implements NoteAnalyticsRepository {
   ): Promise<NoteViewSnapshot | null> {
     return this.prisma.note_views.findFirst({
       where: { id: view_id, note_id },
-      select: { id: true, duration_ms: true, scroll_depth: true },
+      select: {
+        id: true,
+        duration_ms: true,
+        scroll_depth: true,
+        viewed_at: true,
+      },
     });
+  }
+
+  async countEvents(view_id: string): Promise<number> {
+    return this.prisma.note_events.count({ where: { view_id } });
   }
 
   async updateView(view_id: string, patch: NoteViewUpdatePatch): Promise<void> {

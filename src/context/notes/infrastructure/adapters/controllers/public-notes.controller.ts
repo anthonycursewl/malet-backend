@@ -18,7 +18,10 @@ export class PublicNotesController {
     private readonly notesUseCase: NotesUseCase,
   ) {}
 
-  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  @Throttle({
+    default: { limit: 60, ttl: 60_000 },
+    long: { limit: 600, ttl: 3_600_000 },
+  })
   @Get(':id')
   async get(@Param('id') id: string) {
     const { note, author, links, backlinks } =

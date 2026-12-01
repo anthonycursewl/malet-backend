@@ -60,7 +60,7 @@ describe('PublicNoteAnalyticsController', () => {
         screen: '1280x720',
       },
       expect.objectContaining({
-        ip: '203.0.113.9',
+        ip: '10.0.0.1',
         country: 'VE',
         asn: '8048',
         user_agent: expect.stringContaining('Chrome'),

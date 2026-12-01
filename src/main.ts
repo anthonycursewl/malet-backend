@@ -8,6 +8,7 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  app.disable('x-powered-by');
   app.use(helmet());
 
   app.useGlobalPipes(
@@ -21,7 +22,11 @@ async function bootstrap() {
     }),
   );
 
-  app.useBodyParser('json', { limit: '10mb' });
+  // El contenido de una nota está limitado a 100 000 caracteres; 1 MB deja
+  // margen para JSON y evita cuerpos desproporcionados.
+  app.useBodyParser('json', {
+    limit: process.env.JSON_BODY_LIMIT || '1mb',
+  });
 
   const allowedOrigins = process.env.CORS_ORIGINS
     ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim())
@@ -32,7 +37,26 @@ async function bootstrap() {
     credentials: true,
   });
 
-  app.set('trust proxy', 1);
+  // Notas y su analítica nunca deben quedar en cachés intermedias.
+  app.use((req: any, res: any, next: () => void) => {
+    const path: string = req.path ?? '';
+    if (path.startsWith('/notes') || path.startsWith('/public/notes')) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Vary', 'Authorization, Origin');
+    }
+    next();
+  });
+
+  // `req.ip` solo es fiable si el número de proxies de confianza es correcto.
+  const trustedHops = Number(process.env.TRUSTED_PROXY_HOPS ?? 1);
+  app.set('trust proxy', Number.isFinite(trustedHops) ? trustedHops : 1);
+
+  if (process.env.NODE_ENV === 'production' && !process.env.IP_HASH_PEPPER) {
+    logger.warn(
+      'IP_HASH_PEPPER is not set. Configure a random pepper before enabling analytics deduplication in production.',
+    );
+  }
+
   await app.listen(process.env.PORT || 4100);
   logger.log(`Server running on port ${process.env.PORT || 4100}`);
 }

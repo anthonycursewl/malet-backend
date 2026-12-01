@@ -8,6 +8,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -18,13 +19,11 @@ import { NOTE_EVENT_TYPES } from '../../../application/note-analytics.service';
 /** Inicio de una vista. El dispositivo se detecta en el servidor. */
 export class StartNoteViewDto {
   @IsOptional()
-  @IsString()
-  @MaxLength(128)
+  @IsUUID()
   visitorId?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(128)
+  @IsUUID()
   sessionId?: string;
 
   @IsOptional()
