@@ -106,4 +106,7 @@ export interface NoteAnalyticsUseCase {
 
   /** Retención: borra vistas (y sus eventos) anteriores a `days` días. */
   cleanupOlderThan(days: number): Promise<number>;
+
+  /** Privacidad: elimina la IP cruda de vistas anteriores a `days` días. */
+  anonymizeIpsOlderThan(days: number): Promise<number>;
 }

@@ -296,10 +296,33 @@ export class NoteAnalyticsRepositoryAdapter implements NoteAnalyticsRepository {
   }
 
   async deleteViewsOlderThan(cutoff: Date): Promise<number> {
-    const result = await this.prisma.note_views.deleteMany({
-      where: { viewed_at: { lt: cutoff } },
-    });
-    return result.count;
+    let total = 0;
+    const batchSize = 10_000;
+
+    // Borrado por lotes para no bloquear la tabla en tablas grandes.
+    for (;;) {
+      const deleted = await this.prisma.$executeRaw`
+        DELETE FROM "note_views"
+        WHERE "id" IN (
+          SELECT "id" FROM "note_views"
+          WHERE "viewed_at" < ${cutoff}
+          LIMIT ${batchSize}
+        )
+      `;
+      total += deleted;
+      if (deleted < batchSize) break;
+    }
+
+    return total;
+  }
+
+  async anonymizeIpsOlderThan(cutoff: Date): Promise<number> {
+    return this.prisma.$executeRaw`
+      UPDATE "note_views"
+      SET "ip" = NULL
+      WHERE "ip" IS NOT NULL
+        AND "viewed_at" < ${cutoff}
+    `;
   }
 
   private async getTotals(

@@ -76,6 +76,7 @@ describe('NoteAnalyticsService', () => {
       createEvents: jest.fn().mockResolvedValue(2),
       getAnalytics: jest.fn().mockResolvedValue(analyticsData),
       deleteViewsOlderThan: jest.fn().mockResolvedValue(3),
+      anonymizeIpsOlderThan: jest.fn().mockResolvedValue(4),
     } as any;
 
     noteRisk = { enqueueView: jest.fn().mockResolvedValue(undefined) };
@@ -436,6 +437,23 @@ describe('NoteAnalyticsService', () => {
 
     it('rejects invalid retention windows', async () => {
       await expect(service.cleanupOlderThan(0)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+  });
+
+  describe('anonymizeIpsOlderThan', () => {
+    it('anonymizes IPs older than the privacy window', async () => {
+      const anonymized = await service.anonymizeIpsOlderThan(30);
+
+      expect(anonymized).toBe(4);
+      const cutoff = repository.anonymizeIpsOlderThan.mock.calls[0][0];
+      const days = (Date.now() - cutoff.getTime()) / (24 * 60 * 60 * 1000);
+      expect(days).toBeCloseTo(30, 2);
+    });
+
+    it('rejects invalid privacy windows', async () => {
+      await expect(service.anonymizeIpsOlderThan(0)).rejects.toBeInstanceOf(
         BadRequestException,
       );
     });

@@ -340,4 +340,13 @@ export class NoteAnalyticsService implements NoteAnalyticsUseCase {
     const cutoff = new Date(Date.now() - days * DAY_MS);
     return this.analyticsRepository.deleteViewsOlderThan(cutoff);
   }
+
+  async anonymizeIpsOlderThan(days: number): Promise<number> {
+    if (!Number.isFinite(days) || days < 1) {
+      throw new BadRequestException('Retention must be at least 1 day');
+    }
+
+    const cutoff = new Date(Date.now() - days * DAY_MS);
+    return this.analyticsRepository.anonymizeIpsOlderThan(cutoff);
+  }
 }

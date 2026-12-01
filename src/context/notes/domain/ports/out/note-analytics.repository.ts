@@ -144,4 +144,7 @@ export interface NoteAnalyticsRepository {
 
   /** Borra vistas anteriores a `cutoff` (los eventos caen por cascade). */
   deleteViewsOlderThan(cutoff: Date): Promise<number>;
+
+  /** Anonimiza la IP de vistas anteriores a `cutoff`. */
+  anonymizeIpsOlderThan(cutoff: Date): Promise<number>;
 }

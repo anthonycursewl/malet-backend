@@ -43,11 +43,16 @@ necesita, el frontend debe condicionar la llamada a estos endpoints.
 
 ## Retención
 
-`NOTE_ANALYTICS_RETENTION_DAYS` (por defecto `365`) define cuántos días se
+`NOTE_ANALYTICS_RETENTION_DAYS` (por defecto `90`) define cuántos días se
 conservan las vistas. Un cron diario a las 03:15 borra las vistas anteriores
-a ese corte; sus eventos se eliminan por `ON DELETE CASCADE`. Si la variable
-no es un número válido o es menor que 1, la limpieza se omite y se registra un
-aviso.
+a ese corte por lotes; sus eventos se eliminan por `ON DELETE CASCADE`.
+
+`NOTE_ANALYTICS_IP_RETENTION_DAYS` (por defecto `30`) controla cuándo se
+elimina la IP cruda de una vista. Pasado ese plazo se conserva solo la huella
+pseudonimizada (`ip_hash`), suficiente para deduplicación y anti-abuso.
+
+Si alguna variable no es un número válido o es menor que 1, esa limpieza se
+omite y se registra un aviso.
 
 ## Aplicar las migraciones
 
