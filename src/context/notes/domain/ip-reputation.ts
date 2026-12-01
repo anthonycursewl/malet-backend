@@ -5,6 +5,8 @@ export interface IpReputationSnapshot {
   asn: number | null;
   asOrg: string | null;
   country: string | null;
+  region: string | null;
+  city: string | null;
   isProxy: boolean;
   isVpn: boolean;
   isTor: boolean;

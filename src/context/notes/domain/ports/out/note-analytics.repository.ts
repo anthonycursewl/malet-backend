@@ -107,6 +107,7 @@ export interface NoteAnalyticsData {
   os: NoteAnalyticsBucket[];
   countries: NoteAnalyticsBucket[];
   isps: NoteAnalyticsBucket[];
+  asns: NoteAnalyticsBucket[];
   referrers: NoteAnalyticsBucket[];
   top_events: NoteAnalyticsTopEvent[];
   recent: NoteAnalyticsRecent[];

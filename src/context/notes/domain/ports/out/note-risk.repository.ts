@@ -54,6 +54,14 @@ export interface BlockInput {
   expires_at: Date | null;
 }
 
+export interface ViewEnrichment {
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  asn: string | null;
+  isp: string | null;
+}
+
 export interface NoteRiskRepository {
   findReputation(ip_hash: string): Promise<IpReputationSnapshot | null>;
   saveReputation(snapshot: IpReputationSnapshot): Promise<void>;
@@ -76,4 +84,10 @@ export interface NoteRiskRepository {
 
   listActiveBlocks(now: Date): Promise<BlockEntry[]>;
   upsertBlock(input: BlockInput): Promise<void>;
+
+  /** Completa país/región/ciudad/ASN/ISP sin pisar datos de headers. */
+  enrichView(view_id: string, data: ViewEnrichment): Promise<void>;
+
+  /** Rellena vistas antiguas usando la reputación ya cacheada. */
+  backfillGeoFromReputation(): Promise<number>;
 }

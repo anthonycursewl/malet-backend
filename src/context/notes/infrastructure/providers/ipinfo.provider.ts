@@ -3,6 +3,8 @@ import { IpReputationProvider, IpReputationProviderResult } from '../../domain/i
 
 interface IpinfoResponse {
   country?: string;
+  region?: string;
+  city?: string;
   org?: string;
   asn?: { asn?: string; name?: string } | string;
   privacy?: {
@@ -56,6 +58,8 @@ export class IpinfoProvider implements IpReputationProvider {
           data.org ??
           null,
         country: data.country?.toUpperCase().slice(0, 2) ?? null,
+        region: data.region ?? null,
+        city: data.city ?? null,
         isVpn: privacy.vpn === true,
         isProxy: privacy.proxy === true,
         isTor: privacy.tor === true,

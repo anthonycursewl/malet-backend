@@ -58,6 +58,7 @@ export interface NoteAnalyticsResult {
   os: NoteAnalyticsBucket[];
   countries: NoteAnalyticsBucket[];
   isps: NoteAnalyticsBucket[];
+  asns: NoteAnalyticsBucket[];
   referrers: NoteAnalyticsBucket[];
   topEvents: { type: string; target: string | null; count: number }[];
   recent: {

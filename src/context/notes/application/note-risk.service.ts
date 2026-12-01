@@ -103,6 +103,13 @@ export class NoteRiskService {
     if (!view) return;
 
     const reputation = await this.reputation.get(ipHash, view.ip);
+    await this.repository.enrichView(viewId, {
+      country: reputation.country,
+      region: reputation.region,
+      city: reputation.city,
+      asn: reputation.asn !== null ? String(reputation.asn) : null,
+      isp: reputation.asOrg,
+    });
     const signals = await this.buildSignals(view, reputation);
     const thresholds = riskThresholdsFromEnv();
     const result = scoreRisk(signals, thresholds);
@@ -187,6 +194,18 @@ export class NoteRiskService {
       viewsPerMinute,
       distinctNotesPerHour,
     };
+  }
+
+  /** Rellena vistas antiguas con la reputación ya cacheada (sin red). */
+  async backfillGeoFromCache(): Promise<number> {
+    try {
+      return await this.repository.backfillGeoFromReputation();
+    } catch (error) {
+      this.logger.warn(
+        `Geo backfill failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return 0;
+    }
   }
 
   thresholds(): RiskThresholds {

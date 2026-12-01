@@ -172,6 +172,7 @@ export class NoteAnalyticsRepositoryAdapter implements NoteAnalyticsRepository {
       osRows,
       countryRows,
       ispRows,
+      asnRows,
       referrerRows,
       eventRows,
       recentRows,
@@ -205,6 +206,11 @@ export class NoteAnalyticsRepositoryAdapter implements NoteAnalyticsRepository {
       }),
       this.prisma.note_views.groupBy({
         by: ['isp'],
+        where: viewWhere,
+        _count: { _all: true },
+      }),
+      this.prisma.note_views.groupBy({
+        by: ['asn'],
         where: viewWhere,
         _count: { _all: true },
       }),
@@ -278,6 +284,7 @@ export class NoteAnalyticsRepositoryAdapter implements NoteAnalyticsRepository {
       os: this.toBuckets(osRows, 'os', 'unknown'),
       countries: this.toBuckets(countryRows, 'country', 'unknown'),
       isps: this.toBuckets(ispRows, 'isp', 'unknown'),
+      asns: this.toBuckets(asnRows, 'asn', 'unknown'),
       referrers: this.toBuckets(referrerRows, 'referrer', 'direct'),
       top_events: this.toTopEvents(eventRows),
       recent: recentRows.map((row): NoteAnalyticsRecent => ({

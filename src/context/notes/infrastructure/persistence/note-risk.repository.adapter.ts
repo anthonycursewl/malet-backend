@@ -10,6 +10,7 @@ import {
   SecurityEventInput,
   BlockEntry,
   BlockInput,
+  ViewEnrichment,
 } from '../../domain/ports/out/note-risk.repository';
 
 @Injectable()
@@ -27,6 +28,8 @@ export class NoteRiskRepositoryAdapter implements NoteRiskRepository {
       asn: row.asn,
       asOrg: row.as_org,
       country: row.country,
+      region: row.region,
+      city: row.city,
       isProxy: row.is_proxy,
       isVpn: row.is_vpn,
       isTor: row.is_tor,
@@ -48,6 +51,8 @@ export class NoteRiskRepositoryAdapter implements NoteRiskRepository {
       asn: snapshot.asn,
       as_org: snapshot.asOrg,
       country: snapshot.country,
+      region: snapshot.region,
+      city: snapshot.city,
       is_proxy: snapshot.isProxy,
       is_vpn: snapshot.isVpn,
       is_tor: snapshot.isTor,
@@ -235,5 +240,47 @@ export class NoteRiskRepositoryAdapter implements NoteRiskRepository {
       },
       update: { ...data, created_at: new Date() },
     });
+  }
+
+  async enrichView(view_id: string, data: ViewEnrichment): Promise<void> {
+    if (
+      !data.country &&
+      !data.region &&
+      !data.city &&
+      !data.asn &&
+      !data.isp
+    ) {
+      return;
+    }
+
+    await this.prisma.$executeRaw`
+      UPDATE "note_views"
+      SET "country" = COALESCE("country", ${data.country}),
+          "region" = COALESCE("region", ${data.region}),
+          "city" = COALESCE("city", ${data.city}),
+          "asn" = COALESCE("asn", ${data.asn}),
+          "isp" = COALESCE("isp", ${data.isp})
+      WHERE "id" = ${view_id}
+    `;
+  }
+
+  async backfillGeoFromReputation(): Promise<number> {
+    return this.prisma.$executeRaw`
+      UPDATE "note_views" AS v
+      SET "country" = COALESCE(v."country", r."country"),
+          "region" = COALESCE(v."region", r."region"),
+          "city" = COALESCE(v."city", r."city"),
+          "asn" = COALESCE(v."asn", r."asn"::text),
+          "isp" = COALESCE(v."isp", r."as_org")
+      FROM "ip_reputation" AS r
+      WHERE v."ip_hash" = r."ip_hash"
+        AND (
+          (v."country" IS NULL AND r."country" IS NOT NULL) OR
+          (v."region" IS NULL AND r."region" IS NOT NULL) OR
+          (v."city" IS NULL AND r."city" IS NOT NULL) OR
+          (v."asn" IS NULL AND r."asn" IS NOT NULL) OR
+          (v."isp" IS NULL AND r."as_org" IS NOT NULL)
+        )
+    `;
   }
 }

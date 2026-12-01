@@ -16,6 +16,8 @@ describe('IpReputationService', () => {
       asn: null,
       asOrg: null,
       country: 'VE',
+      region: null,
+      city: null,
       isProxy: false,
       isVpn: false,
       isTor: false,

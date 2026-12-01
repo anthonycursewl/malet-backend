@@ -310,6 +310,7 @@ export class NoteAnalyticsService implements NoteAnalyticsUseCase {
       os: data.os,
       countries: data.countries,
       isps: data.isps,
+      asns: data.asns,
       referrers: data.referrers,
       topEvents: data.top_events.map((event) => ({
         type: event.type,

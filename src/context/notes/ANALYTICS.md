@@ -4,9 +4,9 @@
 
 | Método | Ruta | Límite |
 | --- | --- | --- |
-| `POST` | `/public/notes/:id/views` | 60 req/min por IP |
-| `PATCH` | `/public/notes/:id/views/:viewId` | 120 req/min por IP |
-| `POST` | `/public/notes/:id/views/:viewId/events` | 120 req/min por IP |
+| `POST` | `/public/notes/:id/views` | 10 req/min + 60 req/h por IP |
+| `PATCH` | `/public/notes/:id/views/:viewId` | 30 req/min + 200 req/h por IP |
+| `POST` | `/public/notes/:id/views/:viewId/events` | 60 req/min + 300 req/h por IP |
 
 - Solo notas `is_public = true` y `deleted_at IS NULL`; el resto responde `404`.
 - Una vista debe pertenecer a la nota indicada (`view_id` + `note_id`).
@@ -30,16 +30,31 @@ En `note_views` se guardan:
 - `User-Agent` completo y derivados calculados en el servidor con
   `ua-parser-js`: `device_type` (mobile/tablet/desktop/bot), navegador,
   versión y SO. El cliente **no** puede imponer su `device_type`.
-- País/región/ciudad/ASN/ISP **solo** si el CDN/proxy los envía en headers
-  (`cf-ipcountry`, `cf-asn`, `cf-region`, `cf-ipcity`, `cf-isp`,
-  `x-vercel-ip-country`, `x-vercel-ip-country-region`, `x-vercel-ip-city`,
-  `x-vercel-ip-asn`). No se consultan APIs externas; si no hay header, queda
-  `null`.
+- País/región/ciudad/ASN/ISP: primero se usan los headers del CDN
+  (`cf-ipcountry`, `cf-region`, `cf-ipcity`, `x-vercel-*`). Cloudflare **no**
+  entrega ISP ni ASN por defecto; para completar esos campos, el worker de
+  reputación consulta IPinfo y actualiza la vista sin bloquear la ingesta.
+  Requiere `IPINFO_TOKEN` (plan gratuito suficiente para empezar).
 - `referrer`, `language` y `screen`, acotados por longitud.
 
 En `note_events` se guarda el tipo de interacción, un `target` y un `label`
 opcionales. El backend **no** recoge consentimiento; si el producto lo
 necesita, el frontend debe condicionar la llamada a estos endpoints.
+
+## Claves de inteligencia
+
+| Variable | Dónde se obtiene | Uso |
+| --- | --- | --- |
+| `IPINFO_TOKEN` | `ipinfo.io/signup` → dashboard | País, región, ciudad, ASN e ISP |
+| `ABUSEIPDB_API_KEY` | `abuseipdb.com/register` → API | Score de abuso y Tor |
+| `TURNSTILE_SECRET_KEY` | Cloudflare Dashboard → Turnstile | Challenge server-side |
+| `VITE_TURNSTILE_SITE_KEY` | Cloudflare Dashboard → Turnstile | Challenge en el navegador |
+| `GOOGLE_SAFE_BROWSING_API_KEY` | Google Cloud Console → Safe Browsing API | Revisar URLs al publicar |
+| `REDIS_URL` | Upstash/Railway/ElastiCache | Rate limit compartido multi-instancia |
+
+Sin `IPINFO_TOKEN` los campos ASN/ISP seguirán vacíos; Cloudflare no los
+proporciona por defecto. En local (`localhost`/IP privada) no hay geolocalización
+posible: prueba desde una IP pública o en el entorno desplegado.
 
 ## Retención
 

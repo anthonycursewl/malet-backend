@@ -94,6 +94,8 @@ export class IpReputationService {
       if (value.asn !== undefined) snapshot.asn = value.asn;
       if (value.asOrg !== undefined) snapshot.asOrg = value.asOrg;
       if (value.country !== undefined) snapshot.country = value.country;
+      if (value.region !== undefined) snapshot.region = value.region;
+      if (value.city !== undefined) snapshot.city = value.city;
       if (value.isProxy !== undefined) snapshot.isProxy = value.isProxy;
       if (value.isVpn !== undefined) snapshot.isVpn = value.isVpn;
       if (value.isTor !== undefined) snapshot.isTor = value.isTor;
@@ -143,6 +145,8 @@ export class IpReputationService {
       asn: null,
       asOrg: null,
       country: null,
+      region: null,
+      city: null,
       isProxy: false,
       isVpn: false,
       isTor: false,

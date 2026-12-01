@@ -914,6 +914,8 @@ model ip_reputation {
   asn                  Int?
   as_org               String?  @db.VarChar(255)
   country              String?  @db.VarChar(2)
+  region               String?  @db.VarChar(255)
+  city                 String?  @db.VarChar(255)
   is_proxy             Boolean  @default(false)
   is_vpn               Boolean  @default(false)
   is_tor               Boolean  @default(false)

@@ -47,6 +47,7 @@ describe('NoteAnalyticsService', () => {
     os: [{ key: 'Android', count: 6 }],
     countries: [{ key: 'VE', count: 6 }],
     isps: [{ key: 'unknown', count: 6 }],
+    asns: [{ key: '8048', count: 6 }],
     referrers: [{ key: 'direct', count: 6 }],
     top_events: [{ type: 'click', target: '#cta', count: 2 }],
     recent: [
@@ -350,6 +351,7 @@ describe('NoteAnalyticsService', () => {
         os: [{ key: 'Android', count: 6 }],
         countries: [{ key: 'VE', count: 6 }],
         isps: [{ key: 'unknown', count: 6 }],
+        asns: [{ key: '8048', count: 6 }],
         referrers: [{ key: 'direct', count: 6 }],
         topEvents: [{ type: 'click', target: '#cta', count: 2 }],
         recent: [
