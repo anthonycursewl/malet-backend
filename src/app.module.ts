@@ -55,13 +55,20 @@ import { NotesModule } from './context/notes/notes.module';
           },
         ];
 
-        const redisUrl = process.env.REDIS_URL?.trim();
-        if (!redisUrl) return { throttlers };
+        const rawUrl = process.env.REDIS_URL?.trim();
+        if (!rawUrl) return { throttlers };
+
+        // Upstash exige TLS; aceptar también la forma `redis://` evita que
+        // una URL copiada del dashboard se conecte en claro y falle.
+        const redisUrl =
+          rawUrl.startsWith('redis://') && rawUrl.includes('.upstash.io')
+            ? rawUrl.replace(/^redis:/i, 'rediss:')
+            : rawUrl;
 
         const logger = new Logger('RateLimiterRedis');
         const client = new Redis(redisUrl, {
           maxRetriesPerRequest: 1,
-          enableOfflineQueue: false,
+          connectTimeout: 5_000,
           lazyConnect: false,
         });
         client.on('error', (error) => {
