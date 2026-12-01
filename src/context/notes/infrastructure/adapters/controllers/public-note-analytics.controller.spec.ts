@@ -45,7 +45,14 @@ describe('PublicNoteAnalyticsController', () => {
         },
         {
           provide: TurnstileService,
-          useValue: { verify: jest.fn().mockResolvedValue(true) },
+          useValue: {
+            verify: jest.fn().mockResolvedValue({
+              configured: false,
+              success: true,
+              action: null,
+              hostname: null,
+            }),
+          },
         },
       ],
     }).compile();

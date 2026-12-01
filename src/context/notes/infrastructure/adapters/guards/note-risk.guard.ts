@@ -10,7 +10,7 @@ import type { Request } from 'express';
 import { clientIp, hashIp } from 'src/shared/common/http/client-ip';
 import { BlocklistService } from '../../../application/blocklist.service';
 import { IpReputationService } from '../../../application/ip-reputation.service';
-import { TurnstileService } from '../../../application/turnstile.service';
+import { TurnstileService, TURNSTILE_ACTION } from '../../../application/turnstile.service';
 import { riskThresholdsFromEnv, scoreRisk } from '../../../domain/risk-scoring';
 import { buildVisitorContext } from '../http/request-context';
 
@@ -66,7 +66,21 @@ export class NoteRiskGuard implements CanActivate {
         request.header('cf-turnstile-response') ??
         request.header('x-turnstile-token') ??
         '';
-      const passed = await this.turnstile.verify(token, ip);
+      const verification = await this.turnstile.verify(token, ip);
+      if (!verification.configured) return true;
+
+      const expectedHostnames = (process.env.TURNSTILE_HOSTNAMES ?? '')
+        .split(',')
+        .map((hostname) => hostname.trim().toLowerCase())
+        .filter(Boolean);
+
+      const passed =
+        verification.success &&
+        verification.action === TURNSTILE_ACTION &&
+        expectedHostnames.length > 0 &&
+        verification.hostname !== null &&
+        expectedHostnames.includes(verification.hostname);
+
       if (passed) return true;
 
       throw new HttpException(
