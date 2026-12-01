@@ -8,6 +8,8 @@ import {
   RiskJob,
   RiskUpdate,
   SecurityEventInput,
+  BlockEntry,
+  BlockInput,
 } from '../../domain/ports/out/note-risk.repository';
 
 @Injectable()
@@ -192,5 +194,46 @@ export class NoteRiskRepositoryAdapter implements NoteRiskRepository {
       select: { note_id: true },
     });
     return rows.length;
+  }
+
+  async listActiveBlocks(now: Date): Promise<BlockEntry[]> {
+    const rows = await this.prisma.ip_blocks.findMany({
+      where: {
+        active: true,
+        OR: [{ expires_at: null }, { expires_at: { gt: now } }],
+      },
+      select: { scope: true, value_hash: true, expires_at: true },
+    });
+
+    return rows.map((row) => ({
+      scope: row.scope === 'asn' ? 'asn' : 'ip',
+      value_hash: row.value_hash,
+      expires_at: row.expires_at,
+    }));
+  }
+
+  async upsertBlock(input: BlockInput): Promise<void> {
+    const data = {
+      reason: input.reason.slice(0, 255),
+      severity: input.severity,
+      active: true,
+      expires_at: input.expires_at,
+    };
+
+    await this.prisma.ip_blocks.upsert({
+      where: {
+        scope_value_hash: {
+          scope: input.scope,
+          value_hash: input.value_hash,
+        },
+      },
+      create: {
+        id: randomUUID().replace(/-/g, '').slice(0, 32),
+        scope: input.scope,
+        value_hash: input.value_hash,
+        ...data,
+      },
+      update: { ...data, created_at: new Date() },
+    });
   }
 }

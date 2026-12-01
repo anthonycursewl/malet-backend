@@ -23,6 +23,8 @@ import { NoteAnalyticsScheduler } from './application/note-analytics.scheduler';
 import { IpReputationService } from './application/ip-reputation.service';
 import { NoteRiskService } from './application/note-risk.service';
 import { NoteRiskScheduler } from './application/note-risk.scheduler';
+import { BlocklistService } from './application/blocklist.service';
+import { NoteRiskGuard } from './infrastructure/adapters/guards/note-risk.guard';
 
 @Module({
   imports: [PrismaModule, FileStorageModule, ImageProcessingModule],
@@ -65,6 +67,8 @@ import { NoteRiskScheduler } from './application/note-risk.scheduler';
     },
     IpReputationService,
     NoteRiskService,
+    BlocklistService,
+    NoteRiskGuard,
     NoteRiskScheduler,
     NoteAnalyticsScheduler,
   ],

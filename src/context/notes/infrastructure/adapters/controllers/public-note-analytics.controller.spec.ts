@@ -4,6 +4,8 @@ import {
   NOTE_ANALYTICS_USECASE,
   NoteAnalyticsUseCase,
 } from '../../../domain/ports/in/note-analytics.usecase';
+import { BlocklistService } from '../../../application/blocklist.service';
+import { IpReputationService } from '../../../application/ip-reputation.service';
 
 describe('PublicNoteAnalyticsController', () => {
   let controller: PublicNoteAnalyticsController;
@@ -30,7 +32,17 @@ describe('PublicNoteAnalyticsController', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PublicNoteAnalyticsController],
-      providers: [{ provide: NOTE_ANALYTICS_USECASE, useValue: analytics }],
+      providers: [
+        { provide: NOTE_ANALYTICS_USECASE, useValue: analytics },
+        {
+          provide: BlocklistService,
+          useValue: { isBlocked: jest.fn().mockResolvedValue(false) },
+        },
+        {
+          provide: IpReputationService,
+          useValue: { getCached: jest.fn().mockResolvedValue(null) },
+        },
+      ],
     }).compile();
 
     controller = module.get(PublicNoteAnalyticsController);

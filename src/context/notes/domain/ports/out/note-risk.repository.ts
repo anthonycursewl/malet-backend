@@ -40,6 +40,20 @@ export interface SecurityEventInput {
   payload?: Record<string, unknown>;
 }
 
+export interface BlockEntry {
+  scope: 'ip' | 'asn';
+  value_hash: string;
+  expires_at: Date | null;
+}
+
+export interface BlockInput {
+  scope: 'ip' | 'asn';
+  value_hash: string;
+  reason: string;
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  expires_at: Date | null;
+}
+
 export interface NoteRiskRepository {
   findReputation(ip_hash: string): Promise<IpReputationSnapshot | null>;
   saveReputation(snapshot: IpReputationSnapshot): Promise<void>;
@@ -59,4 +73,7 @@ export interface NoteRiskRepository {
 
   countRecentViews(ip_hash: string, since: Date): Promise<number>;
   countDistinctNotes(ip_hash: string, since: Date): Promise<number>;
+
+  listActiveBlocks(now: Date): Promise<BlockEntry[]>;
+  upsertBlock(input: BlockInput): Promise<void>;
 }

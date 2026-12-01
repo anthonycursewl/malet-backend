@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { IpReputationService } from './ip-reputation.service';
+import { BlocklistService } from './blocklist.service';
 import {
   NOTE_RISK_REPOSITORY_PORT,
   NoteRiskRepository,
@@ -37,6 +38,7 @@ export class NoteRiskService {
     @Inject(NOTE_RISK_REPOSITORY_PORT)
     private readonly repository: NoteRiskRepository,
     private readonly reputation: IpReputationService,
+    private readonly blocklist: BlocklistService,
   ) {}
 
   /** Encola la vista para puntuarla después de la ventana de gracia. */
@@ -116,6 +118,15 @@ export class NoteRiskService {
         ? { is_valid: result.action === 'allow' || result.action === 'monitor' }
         : {}),
     });
+
+    if (enforce && result.action === 'block') {
+      await this.blocklist.blockIp(
+        ipHash,
+        'risk_score',
+        result.score >= thresholds.block ? 'critical' : 'high',
+        24 * 60 * 60 * 1000,
+      );
+    }
 
     if (result.score >= 60) {
       await this.repository.createSecurityEvent({

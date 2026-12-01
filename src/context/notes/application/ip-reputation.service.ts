@@ -50,15 +50,23 @@ export class IpReputationService {
   ) {}
 
   /**
+   * Solo caché: lo usa el guard antes de crear una vista. Nunca llama a un
+   * proveedor para no añadir latencia al camino de lectura/ingesta.
+   */
+  async getCached(ipHash: string): Promise<IpReputationSnapshot | null> {
+    const cached = await this.repository.findReputation(ipHash);
+    if (!cached) return null;
+    return cached.expiresAt.getTime() > Date.now() ? cached : null;
+  }
+
+  /**
    * Devuelve la reputación cacheada o consulta los proveedores configurados.
    * Nunca lanza: ante un fallo devuelve `degraded` y el scoring sigue con
    * señales locales.
    */
   async get(ipHash: string, ip: string | null): Promise<IpReputationSnapshot> {
-    const cached = await this.repository.findReputation(ipHash);
-    if (cached && cached.expiresAt.getTime() > Date.now()) {
-      return cached;
-    }
+    const cached = await this.getCached(ipHash);
+    if (cached) return cached;
 
     const empty = this.emptySnapshot(ipHash);
 

@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
@@ -18,6 +19,7 @@ import {
   StartNoteViewDto,
   UpdateNoteViewDto,
 } from '../dtos/note-view.dto';
+import { NoteRiskGuard } from '../guards/note-risk.guard';
 import { buildVisitorContext } from '../http/request-context';
 
 /**
@@ -30,6 +32,7 @@ import { buildVisitorContext } from '../http/request-context';
  * Este endpoint no gestiona consentimiento: eso corresponde al frontend.
  */
 @Controller('public/notes')
+@UseGuards(NoteRiskGuard)
 export class PublicNoteAnalyticsController {
   constructor(
     @Inject(NOTE_ANALYTICS_USECASE)

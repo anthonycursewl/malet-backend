@@ -964,3 +964,20 @@ model security_events {
   @@index([type, created_at])
   @@index([ip_hash, created_at])
 }
+
+/// Bloqueos activos por IP hasheada o ASN. Se aplican solo en modo enforce.
+model ip_blocks {
+  id         String    @id @default(cuid()) @db.VarChar(32)
+  /// ip | asn
+  scope      String    @db.VarChar(8)
+  /// Hash de la IP o el ASN en texto.
+  value_hash String    @db.VarChar(64)
+  reason     String    @db.VarChar(255)
+  severity   String    @db.VarChar(8)
+  active     Boolean   @default(true)
+  expires_at DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([scope, value_hash])
+  @@index([active, expires_at])
+}
