@@ -1,7 +1,9 @@
-import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, Logger } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
+import Redis from 'ioredis';
 import { UserModule } from './context/users/user.module';
 import { WalletModule } from './context/wallet/wallet.module';
 import { SharedAccountsModule } from './context/shared-accounts/shared-accounts.module';
@@ -26,30 +28,52 @@ import { NotesModule } from './context/notes/notes.module';
 @Module({
   imports: [
     ScheduleModule.forRoot(),
-    ThrottlerModule.forRoot([
-      {
-        name: 'short',
-        ttl: 1000,
-        limit: 60,
+    ThrottlerModule.forRootAsync({
+      useFactory: () => {
+        const throttlers = [
+          {
+            name: 'short',
+            ttl: 1000,
+            limit: 60,
+          },
+          {
+            name: 'medium',
+            ttl: 10000,
+            limit: 120,
+          },
+          {
+            name: 'long',
+            ttl: 60000,
+            limit: 300,
+          },
+          // Nombre que usan los decoradores @Throttle existentes. Sin esta
+          // entrada, el guard ignora los límites específicos.
+          {
+            name: 'default',
+            ttl: 60000,
+            limit: 300,
+          },
+        ];
+
+        const redisUrl = process.env.REDIS_URL?.trim();
+        if (!redisUrl) return { throttlers };
+
+        const logger = new Logger('RateLimiterRedis');
+        const client = new Redis(redisUrl, {
+          maxRetriesPerRequest: 1,
+          enableOfflineQueue: false,
+          lazyConnect: false,
+        });
+        client.on('error', (error) => {
+          logger.warn(`Redis throttler error: ${error.message}`);
+        });
+
+        return {
+          throttlers,
+          storage: new ThrottlerStorageRedisService(client),
+        };
       },
-      {
-        name: 'medium',
-        ttl: 10000,
-        limit: 120,
-      },
-      {
-        name: 'long',
-        ttl: 60000,
-        limit: 300,
-      },
-      // Nombre que usan los decoradores @Throttle existentes. Sin esta entrada,
-      // el guard ignora los límites específicos de login/email/públicos.
-      {
-        name: 'default',
-        ttl: 60000,
-        limit: 300,
-      },
-    ]),
+    }),
     CommonModule,
     FileStorageModule,
     EmailModule,
