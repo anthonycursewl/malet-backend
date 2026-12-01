@@ -95,7 +95,7 @@ describe('NotesService', () => {
     expect(note.getContent()).toBe('');
     expect(note.isPinned()).toBe(false);
     expect(note.isPublic()).toBe(false);
-    expect(note.isAuthorVisible()).toBe(true);
+    expect(note.isAuthorVisible()).toBe(false);
     expect(repository.save).toHaveBeenCalled();
   });
 
