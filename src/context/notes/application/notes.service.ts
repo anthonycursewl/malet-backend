@@ -39,6 +39,7 @@ import {
 } from '../domain/wiki-links';
 import { CreateNoteDto } from './dtos/create-note.dto';
 import { UpdateNoteDto } from './dtos/update-note.dto';
+import { SafeBrowsingService } from './safe-browsing.service';
 
 /**
  * URLs de imagen dentro del Markdown de una nota. Se usan para borrar los
@@ -68,6 +69,7 @@ export class NotesService implements NotesUseCase {
     private readonly fileStorage: FileStoragePort,
     @Inject(IMAGE_PROCESSOR_PORT)
     private readonly imageProcessor: ImageProcessorPort,
+    private readonly safeBrowsing: SafeBrowsingService,
   ) {}
 
   async list(filters: ListNotesFilters): Promise<Note[]> {
@@ -191,6 +193,10 @@ export class NotesService implements NotesUseCase {
   async create(user_id: string, dto: CreateNoteDto): Promise<Note> {
     await this.assertTitleAvailable(user_id, dto.title);
 
+    if (dto.is_public === true) {
+      await this.safeBrowsing.assertSafe(dto.content ?? '');
+    }
+
     const note = await this.noteRepository.save(
       Note.create({
         user_id,
@@ -225,6 +231,13 @@ export class NotesService implements NotesUseCase {
 
     const oldTitle = note.getTitle();
     const contentChanged = dto.content !== undefined;
+    const publishing = dto.is_public === true && !note.isPublic();
+    const editingPublic = note.isPublic() && dto.content !== undefined;
+
+    if (publishing || editingPublic) {
+      await this.safeBrowsing.assertSafe(dto.content ?? note.getContent());
+    }
+
     const updated = await this.noteRepository.update(note.update(dto));
     const titleChanged =
       updated.getTitle().trim().toLowerCase() !== oldTitle.trim().toLowerCase();

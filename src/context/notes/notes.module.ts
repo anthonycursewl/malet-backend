@@ -24,6 +24,8 @@ import { IpReputationService } from './application/ip-reputation.service';
 import { NoteRiskService } from './application/note-risk.service';
 import { NoteRiskScheduler } from './application/note-risk.scheduler';
 import { BlocklistService } from './application/blocklist.service';
+import { TurnstileService } from './application/turnstile.service';
+import { SafeBrowsingService } from './application/safe-browsing.service';
 import { NoteRiskGuard } from './infrastructure/adapters/guards/note-risk.guard';
 
 @Module({
@@ -68,6 +70,8 @@ import { NoteRiskGuard } from './infrastructure/adapters/guards/note-risk.guard'
     IpReputationService,
     NoteRiskService,
     BlocklistService,
+    TurnstileService,
+    SafeBrowsingService,
     NoteRiskGuard,
     NoteRiskScheduler,
     NoteAnalyticsScheduler,

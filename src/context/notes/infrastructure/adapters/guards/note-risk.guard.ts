@@ -10,6 +10,7 @@ import type { Request } from 'express';
 import { clientIp, hashIp } from 'src/shared/common/http/client-ip';
 import { BlocklistService } from '../../../application/blocklist.service';
 import { IpReputationService } from '../../../application/ip-reputation.service';
+import { TurnstileService } from '../../../application/turnstile.service';
 import { riskThresholdsFromEnv, scoreRisk } from '../../../domain/risk-scoring';
 import { buildVisitorContext } from '../http/request-context';
 
@@ -23,6 +24,7 @@ export class NoteRiskGuard implements CanActivate {
   constructor(
     private readonly blocklist: BlocklistService,
     private readonly reputation: IpReputationService,
+    private readonly turnstile: TurnstileService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -60,6 +62,13 @@ export class NoteRiskGuard implements CanActivate {
     }
 
     if (result.action === 'challenge') {
+      const token =
+        request.header('cf-turnstile-response') ??
+        request.header('x-turnstile-token') ??
+        '';
+      const passed = await this.turnstile.verify(token, ip);
+      if (passed) return true;
+
       throw new HttpException(
         { error: 'challenge_required' },
         HttpStatus.TOO_MANY_REQUESTS,

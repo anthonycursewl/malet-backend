@@ -6,6 +6,7 @@ import {
 } from '../../../domain/ports/in/note-analytics.usecase';
 import { BlocklistService } from '../../../application/blocklist.service';
 import { IpReputationService } from '../../../application/ip-reputation.service';
+import { TurnstileService } from '../../../application/turnstile.service';
 
 describe('PublicNoteAnalyticsController', () => {
   let controller: PublicNoteAnalyticsController;
@@ -41,6 +42,10 @@ describe('PublicNoteAnalyticsController', () => {
         {
           provide: IpReputationService,
           useValue: { getCached: jest.fn().mockResolvedValue(null) },
+        },
+        {
+          provide: TurnstileService,
+          useValue: { verify: jest.fn().mockResolvedValue(true) },
         },
       ],
     }).compile();

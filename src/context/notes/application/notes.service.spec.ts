@@ -23,6 +23,7 @@ import {
   ImageProcessorPort,
 } from 'src/shared/infrastructure/image-processing/image-processor.port';
 import { NOTE_IMAGE_MAX_WIDTH } from '../domain/constants';
+import { SafeBrowsingService } from './safe-browsing.service';
 
 describe('NotesService', () => {
   let service: NotesService;
@@ -81,6 +82,10 @@ describe('NotesService', () => {
         { provide: NOTE_REPOSITORY_PORT, useValue: repository },
         { provide: FILE_STORAGE_PORT, useValue: fileStorage },
         { provide: IMAGE_PROCESSOR_PORT, useValue: imageProcessor },
+        {
+          provide: SafeBrowsingService,
+          useValue: { assertSafe: jest.fn().mockResolvedValue(undefined) },
+        },
       ],
     }).compile();
 
