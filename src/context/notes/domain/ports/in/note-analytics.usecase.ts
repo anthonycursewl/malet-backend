@@ -46,6 +46,13 @@ export interface NoteAnalyticsResult {
     events: number;
   };
   byDay: { date: string; views: number; visitors: number }[];
+  quality: {
+    validViews: number;
+    discardedViews: number;
+    suspiciousViews: number;
+    botViews: number;
+    topReasons: NoteAnalyticsBucket[];
+  };
   devices: NoteAnalyticsBucket[];
   browsers: NoteAnalyticsBucket[];
   os: NoteAnalyticsBucket[];

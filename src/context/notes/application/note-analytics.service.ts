@@ -17,6 +17,7 @@ import {
   NoteAnalyticsRepository,
 } from '../domain/ports/out/note-analytics.repository';
 import { parseUserAgent } from '../domain/user-agent';
+import { NoteRiskService } from './note-risk.service';
 import {
   hashIp,
   maskIp,
@@ -96,6 +97,7 @@ export class NoteAnalyticsService implements NoteAnalyticsUseCase {
   constructor(
     @Inject(NOTE_ANALYTICS_REPOSITORY_PORT)
     private readonly analyticsRepository: NoteAnalyticsRepository,
+    private readonly noteRisk: NoteRiskService,
   ) {}
 
   async startView(
@@ -133,6 +135,8 @@ export class NoteAnalyticsService implements NoteAnalyticsUseCase {
       ip_hash: ipHash,
       dedup_bucket: ipHash ? dedupBucket(now) : null,
     });
+
+    await this.noteRisk.enqueueView(view.id, ipHash);
 
     return { viewId: view.id };
   }
@@ -288,6 +292,13 @@ export class NoteAnalyticsService implements NoteAnalyticsUseCase {
         avgDurationMs: Math.round(data.totals.avg_duration_ms),
         medianDurationMs: Math.round(data.totals.median_duration_ms),
         events: data.events,
+      },
+      quality: {
+        validViews: data.quality.valid_views,
+        discardedViews: data.quality.discarded_views,
+        suspiciousViews: data.quality.suspicious_views,
+        botViews: data.quality.bot_views,
+        topReasons: data.quality.top_reasons,
       },
       byDay: data.by_day.map((day) => ({
         date: day.date,

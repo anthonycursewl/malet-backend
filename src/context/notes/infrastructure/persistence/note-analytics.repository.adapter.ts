@@ -175,6 +175,11 @@ export class NoteAnalyticsRepositoryAdapter implements NoteAnalyticsRepository {
       referrerRows,
       eventRows,
       recentRows,
+      validViews,
+      discardedViews,
+      suspiciousViews,
+      botViews,
+      reasonRows,
     ] = await Promise.all([
       this.getTotals(note_id, from, to),
       this.getByDay(note_id, from, to),
@@ -230,11 +235,43 @@ export class NoteAnalyticsRepositoryAdapter implements NoteAnalyticsRepository {
           referrer: true,
         },
       }),
+      this.prisma.note_views.count({
+        where: { ...viewWhere, is_valid: true },
+      }),
+      this.prisma.note_views.count({
+        where: { ...viewWhere, is_valid: false },
+      }),
+      this.prisma.note_views.count({
+        where: { ...viewWhere, risk_score: { gte: 30 } },
+      }),
+      this.prisma.note_views.count({
+        where: { ...viewWhere, risk_score: { gte: 70 } },
+      }),
+      this.prisma.$queryRaw<NoteAnalyticsBucket[]>`
+        SELECT reason AS "key", COUNT(*)::int AS "count"
+        FROM "note_views" AS v, unnest(v."risk_reasons") AS reason
+        WHERE v."note_id" = ${note_id}
+          AND v."viewed_at" >= ${from}
+          AND v."viewed_at" <= ${to}
+        GROUP BY reason
+        ORDER BY "count" DESC
+        LIMIT 5
+      `,
     ]);
 
     return {
       totals,
       events: await this.prisma.note_events.count({ where: eventWhere }),
+      quality: {
+        valid_views: Number(validViews),
+        discarded_views: Number(discardedViews),
+        suspicious_views: Number(suspiciousViews),
+        bot_views: Number(botViews),
+        top_reasons: reasonRows.map((row) => ({
+          key: String(row.key),
+          count: Number(row.count),
+        })),
+      },
       by_day: byDay,
       devices: this.toBuckets(deviceRows, 'device_type', 'unknown'),
       browsers: this.toBuckets(browserRows, 'browser', 'unknown'),

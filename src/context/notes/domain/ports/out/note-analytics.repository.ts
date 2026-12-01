@@ -88,10 +88,19 @@ export interface NoteAnalyticsRecent {
   referrer: string | null;
 }
 
+export interface NoteAnalyticsQuality {
+  valid_views: number;
+  discarded_views: number;
+  suspicious_views: number;
+  bot_views: number;
+  top_reasons: NoteAnalyticsBucket[];
+}
+
 /** Agregados de un rango; el servicio los mapea al contrato camelCase. */
 export interface NoteAnalyticsData {
   totals: NoteAnalyticsTotals;
   events: number;
+  quality: NoteAnalyticsQuality;
   by_day: NoteAnalyticsDay[];
   devices: NoteAnalyticsBucket[];
   browsers: NoteAnalyticsBucket[];

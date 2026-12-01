@@ -851,6 +851,16 @@ model note_views {
   dedup_bucket    DateTime? @db.Timestamptz(6)
   /// `false` para vistas descartadas por abuso o sin señales de lectura real.
   is_valid        Boolean  @default(true)
+  /// Score de riesgo 0-100 calculado por señales locales + reputación IP.
+  risk_score      Int      @default(0)
+  /// allow | monitor | throttle | challenge | block
+  risk_action     String?  @db.VarChar(16)
+  /// Motivos que explican el score (`tor`, `no_js`, `abuseipdb`…).
+  risk_reasons    String[] @default([]) @db.VarChar(48)
+  /// pending | scored | degraded | error
+  risk_status     String   @default("pending") @db.VarChar(16)
+  /// Vista sin heartbeat ni eventos después de la ventana de gracia.
+  no_js           Boolean  @default(false)
   country         String?  @db.VarChar(2)
   region          String?  @db.VarChar(255)
   city            String?  @db.VarChar(255)
@@ -874,6 +884,8 @@ model note_views {
   @@index([visitor_id])
   @@index([ip_hash, viewed_at])
   @@index([viewed_at])
+  @@index([risk_score])
+  @@index([is_valid])
   @@unique([note_id, ip_hash, dedup_bucket])
 }
 
@@ -894,4 +906,61 @@ model note_events {
 
   @@index([note_id, occurred_at])
   @@index([view_id])
+}
+
+/// Caché de reputación de IPs. Solo se guarda el hash, nunca la IP cruda.
+model ip_reputation {
+  ip_hash              String   @id @db.VarChar(64)
+  asn                  Int?
+  as_org               String?  @db.VarChar(255)
+  country              String?  @db.VarChar(2)
+  is_proxy             Boolean  @default(false)
+  is_vpn               Boolean  @default(false)
+  is_tor               Boolean  @default(false)
+  is_relay             Boolean  @default(false)
+  is_datacenter        Boolean  @default(false)
+  is_crawler           Boolean  @default(false)
+  is_residential_proxy Boolean  @default(false)
+  abuse_score          Int?
+  fraud_score          Int?
+  raw                  Json?
+  sources              String[] @default([]) @db.VarChar(24)
+  /// ok | partial | error | degraded
+  status               String   @default("ok") @db.VarChar(16)
+  fetched_at           DateTime @default(now()) @db.Timestamptz(6)
+  expires_at           DateTime @db.Timestamptz(6)
+
+  @@index([expires_at])
+  @@index([is_tor])
+  @@index([is_residential_proxy])
+}
+
+/// Cola persistente para enriquecer una vista con reputación sin bloquearla.
+model view_risk_outbox {
+  id           String    @id @default(cuid()) @db.VarChar(32)
+  view_id      String    @unique @db.VarChar(255)
+  ip_hash      String    @db.VarChar(64)
+  attempts     Int       @default(0)
+  available_at DateTime  @default(now()) @db.Timestamptz(6)
+  processed_at DateTime? @db.Timestamptz(6)
+  last_error   String?   @db.Text
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([processed_at, available_at])
+}
+
+/// Eventos de seguridad/abuso (append-only, sin PII cruda).
+model security_events {
+  id         String   @id @default(cuid()) @db.VarChar(32)
+  type       String   @db.VarChar(32)
+  severity   String   @db.VarChar(8)
+  ip_hash    String?  @db.VarChar(64)
+  note_id    String?  @db.VarChar(255)
+  view_id    String?  @db.VarChar(255)
+  payload    Json?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([created_at])
+  @@index([type, created_at])
+  @@index([ip_hash, created_at])
 }

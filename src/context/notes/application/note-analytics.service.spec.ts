@@ -7,10 +7,12 @@ import {
   NoteAnalyticsRepository,
 } from '../domain/ports/out/note-analytics.repository';
 import { VisitorContext } from '../domain/ports/in/note-analytics.usecase';
+import { NoteRiskService } from './note-risk.service';
 
 describe('NoteAnalyticsService', () => {
   let service: NoteAnalyticsService;
   let repository: jest.Mocked<NoteAnalyticsRepository>;
+  let noteRisk: { enqueueView: jest.Mock };
 
   const context: VisitorContext = {
     ip: '203.0.113.5',
@@ -32,6 +34,13 @@ describe('NoteAnalyticsService', () => {
       median_duration_ms: 1000.4,
     },
     events: 4,
+    quality: {
+      valid_views: 8,
+      discarded_views: 2,
+      suspicious_views: 3,
+      bot_views: 1,
+      top_reasons: [{ key: 'no_js', count: 2 }],
+    },
     by_day: [{ date: '2026-11-01', views: 5, visitors: 4 }],
     devices: [{ key: 'mobile', count: 6 }],
     browsers: [{ key: 'Chrome', count: 6 }],
@@ -69,10 +78,13 @@ describe('NoteAnalyticsService', () => {
       deleteViewsOlderThan: jest.fn().mockResolvedValue(3),
     } as any;
 
+    noteRisk = { enqueueView: jest.fn().mockResolvedValue(undefined) };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NoteAnalyticsService,
         { provide: NOTE_ANALYTICS_REPOSITORY_PORT, useValue: repository },
+        { provide: NoteRiskService, useValue: noteRisk },
       ],
     }).compile();
 
@@ -114,6 +126,10 @@ describe('NoteAnalyticsService', () => {
           ip_hash: expect.stringMatching(/^[a-f0-9]{32}$/),
           dedup_bucket: expect.any(Date),
         }),
+      );
+      expect(noteRisk.enqueueView).toHaveBeenCalledWith(
+        'view-1',
+        expect.stringMatching(/^[a-f0-9]{32}$/),
       );
     });
 
@@ -321,6 +337,13 @@ describe('NoteAnalyticsService', () => {
           events: 4,
         },
         byDay: [{ date: '2026-11-01', views: 5, visitors: 4 }],
+        quality: {
+          validViews: 8,
+          discardedViews: 2,
+          suspiciousViews: 3,
+          botViews: 1,
+          topReasons: [{ key: 'no_js', count: 2 }],
+        },
         devices: [{ key: 'mobile', count: 6 }],
         browsers: [{ key: 'Chrome', count: 6 }],
         os: [{ key: 'Android', count: 6 }],

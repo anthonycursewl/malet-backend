@@ -10,11 +10,19 @@ import { NOTE_REPOSITORY_PORT } from './domain/ports/out/note.repository';
 import { NOTES_USECASE } from './domain/ports/in/notes.usecase';
 import { NOTE_ANALYTICS_REPOSITORY_PORT } from './domain/ports/out/note-analytics.repository';
 import { NOTE_ANALYTICS_USECASE } from './domain/ports/in/note-analytics.usecase';
+import { NOTE_RISK_REPOSITORY_PORT } from './domain/ports/out/note-risk.repository';
+import { IP_REPUTATION_PROVIDERS } from './domain/ip-reputation';
 import { NoteRepositoryAdapter } from './infrastructure/persistence/note.repository.adapter';
 import { NoteAnalyticsRepositoryAdapter } from './infrastructure/persistence/note-analytics.repository.adapter';
+import { NoteRiskRepositoryAdapter } from './infrastructure/persistence/note-risk.repository.adapter';
+import { IpinfoProvider } from './infrastructure/providers/ipinfo.provider';
+import { AbuseIpdbProvider } from './infrastructure/providers/abuseipdb.provider';
 import { NotesService } from './application/notes.service';
 import { NoteAnalyticsService } from './application/note-analytics.service';
 import { NoteAnalyticsScheduler } from './application/note-analytics.scheduler';
+import { IpReputationService } from './application/ip-reputation.service';
+import { NoteRiskService } from './application/note-risk.service';
+import { NoteRiskScheduler } from './application/note-risk.scheduler';
 
 @Module({
   imports: [PrismaModule, FileStorageModule, ImageProcessingModule],
@@ -41,6 +49,23 @@ import { NoteAnalyticsScheduler } from './application/note-analytics.scheduler';
       provide: NOTE_ANALYTICS_USECASE,
       useClass: NoteAnalyticsService,
     },
+    {
+      provide: NOTE_RISK_REPOSITORY_PORT,
+      useClass: NoteRiskRepositoryAdapter,
+    },
+    IpinfoProvider,
+    AbuseIpdbProvider,
+    {
+      provide: IP_REPUTATION_PROVIDERS,
+      useFactory: (ipinfo: IpinfoProvider, abuse: AbuseIpdbProvider) => [
+        ipinfo,
+        abuse,
+      ],
+      inject: [IpinfoProvider, AbuseIpdbProvider],
+    },
+    IpReputationService,
+    NoteRiskService,
+    NoteRiskScheduler,
     NoteAnalyticsScheduler,
   ],
 })
