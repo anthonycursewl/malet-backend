@@ -320,10 +320,13 @@ export class NoteAnalyticsService implements NoteAnalyticsUseCase {
       recent: data.recent.map((view) => ({
         viewedAt: view.viewed_at,
         country: view.country,
+        region: view.region,
+        city: view.city,
         deviceType: view.device_type,
         browser: view.browser,
         os: view.os,
         isp: view.isp,
+        asn: view.asn,
         // Nunca se entrega la IP completa del visitante al dueño de la nota.
         ip: maskIp(view.ip),
         durationMs: view.duration_ms,

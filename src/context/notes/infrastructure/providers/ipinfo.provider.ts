@@ -19,6 +19,22 @@ interface IpinfoResponse {
 
 const TIMEOUT_MS = Number(process.env.REPUTATION_TIMEOUT_MS ?? 1200);
 
+function parseAsn(value: unknown): number | null {
+  const raw =
+    value && typeof value === 'object' && 'asn' in value
+      ? (value as { asn?: unknown }).asn
+      : value;
+
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (typeof raw === 'string') {
+    const digits = raw.replace(/\D/g, '');
+    const parsed = Number(digits);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  return null;
+}
+
 /**
  * IPinfo Core: geo, ASN y flags de privacidad cuando el plan los incluye.
  * Si no hay token, el proveedor queda inactivo sin romper la ingesta.
@@ -46,16 +62,15 @@ export class IpinfoProvider implements IpReputationProvider {
 
       const data = (await response.json()) as IpinfoResponse;
       const privacy = data.privacy ?? {};
-      const asn =
-        typeof data.asn === 'object'
-          ? Number(data.asn?.asn)
-          : Number(data.asn);
+      const org = data.org ?? null;
+      const asnFromOrg = org?.match(/\bAS(\d+)\b/i)?.[1];
+      const asn = parseAsn(data.asn) ?? parseAsn(asnFromOrg);
 
       return {
-        asn: Number.isFinite(asn) ? asn : null,
+        asn,
         asOrg:
           (typeof data.asn === 'object' ? data.asn?.name : null) ??
-          data.org ??
+          org?.replace(/^AS\d+\s+/i, '') ??
           null,
         country: data.country?.toUpperCase().slice(0, 2) ?? null,
         region: data.region ?? null,

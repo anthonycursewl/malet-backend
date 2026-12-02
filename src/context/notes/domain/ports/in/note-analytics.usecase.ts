@@ -64,10 +64,13 @@ export interface NoteAnalyticsResult {
   recent: {
     viewedAt: Date;
     country: string | null;
+    region: string | null;
+    city: string | null;
     deviceType: string | null;
     browser: string | null;
     os: string | null;
     isp: string | null;
+    asn: string | null;
     ip: string | null;
     durationMs: number;
     scrollDepth: number;

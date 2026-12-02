@@ -78,10 +78,13 @@ export interface NoteAnalyticsTopEvent {
 export interface NoteAnalyticsRecent {
   viewed_at: Date;
   country: string | null;
+  region: string | null;
+  city: string | null;
   device_type: string | null;
   browser: string | null;
   os: string | null;
   isp: string | null;
+  asn: string | null;
   ip: string | null;
   duration_ms: number;
   scroll_depth: number;
