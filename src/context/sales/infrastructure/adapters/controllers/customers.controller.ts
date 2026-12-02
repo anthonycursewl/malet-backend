@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import { AllowScopes } from 'src/auth/decorators/api-scopes.decorator';
 import {
   STORES_USECASE,
   StoresUseCase,
@@ -49,6 +50,7 @@ export class CustomersController {
    * `nextCursor` is the `seq` of the last row of the page.
    */
   @Get()
+  @AllowScopes('customers:read')
   async list(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -78,6 +80,7 @@ export class CustomersController {
   }
 
   @Post()
+  @AllowScopes('customers:write')
   async create(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -95,6 +98,7 @@ export class CustomersController {
 
   /** Shares an existing customer with this store. */
   @Post('link')
+  @AllowScopes('customers:write')
   async link(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -111,6 +115,7 @@ export class CustomersController {
   }
 
   @Get(':customer_id')
+  @AllowScopes('customers:read')
   async detail(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -123,6 +128,7 @@ export class CustomersController {
 
   /** Purchases, top products, payment methods, frequency and weekday habits. */
   @Get(':customer_id/stats')
+  @AllowScopes('customers:read')
   async stats(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -133,6 +139,7 @@ export class CustomersController {
   }
 
   @Put(':customer_id')
+  @AllowScopes('customers:write')
   async update(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -150,6 +157,7 @@ export class CustomersController {
 
   /** Removes the customer from this store (other stores keep their link). */
   @Delete(':customer_id')
+  @AllowScopes('customers:write')
   async unlink(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -161,6 +169,7 @@ export class CustomersController {
   }
 
   @Delete(':customer_id/hard')
+  @AllowScopes('customers:write')
   async hardDelete(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,

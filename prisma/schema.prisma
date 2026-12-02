@@ -43,6 +43,30 @@ model user {
   note_links                note_links[]
   note_private_shares_created  note_private_shares[] @relation("note_private_share_creator")
   note_private_shares_received note_private_shares[] @relation("note_private_share_recipient")
+  api_tokens                api_tokens[]
+}
+
+/// Tokens de acceso para la API pública y servidores MCP. Solo se guarda el
+/// hash SHA-256; el token en claro se entrega una única vez al crearlo.
+model api_tokens {
+  id           String    @id @db.VarChar(255)
+  user_id      String    @db.VarChar(255)
+  name         String    @db.VarChar(120)
+  token_hash   String    @unique @db.VarChar(64)
+  /// Prefijo visible para identificar el token sin exponerlo.
+  token_prefix String    @db.VarChar(16)
+  /// Scopes concedidos, por ejemplo `notes:read` o `transactions:write`.
+  scopes       String[]  @default([]) @db.VarChar(64)
+  expires_at   DateTime? @db.Timestamptz(6)
+  last_used_at DateTime? @db.Timestamptz(6)
+  revoked_at   DateTime? @db.Timestamptz(6)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+
+  user user @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([expires_at])
+  @@index([revoked_at])
 }
 
 model verification_type {

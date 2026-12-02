@@ -49,6 +49,7 @@ import {
 } from 'src/shared/infrastructure/authorization/decorators/check-policy.decorator';
 import { ResolvedResource } from 'src/shared/infrastructure/authorization/decorators/resolved-resource.decorator';
 import { Account } from 'src/context/wallet/domain/entities/account.entity';
+import { AllowScopes } from 'src/auth/decorators/api-scopes.decorator';
 
 @Controller('accounts')
 @UseGuards(JwtAuthGuard, PolicyGuard)
@@ -73,6 +74,7 @@ export class AccountsController {
    * No requiere @CanCreate porque estamos creando para el propio usuario.
    */
   @Post('create')
+  @AllowScopes('accounts:write')
   async createAccount(
     @CurrentUser() user: { userId: string; email: string },
     @Body() createAccountDto: CreateAccountDto,
@@ -90,6 +92,7 @@ export class AccountsController {
    * @ResolvedResource proporciona la cuenta ya verificada (evita doble fetch).
    */
   @Put(':account_id')
+  @AllowScopes('accounts:write')
   @CanUpdate('account', 'account_id')
   async updateAccount(
     @ResolvedResource() account: Account, // ← Cuenta ya verificada por el guard
@@ -115,6 +118,7 @@ export class AccountsController {
    * @CanRead verifica que el usuario sea dueño antes de retornar los datos.
    */
   @Get(':account_id')
+  @AllowScopes('accounts:read', 'transactions:read')
   @CanRead('account', 'account_id')
   async getAccount(@ResolvedResource() account: Account) {
     return account.toPrimitives();
@@ -125,6 +129,7 @@ export class AccountsController {
    * No requiere @CanRead porque filtramos por userId (solo sus propias cuentas).
    */
   @Get('get/all')
+  @AllowScopes('accounts:read', 'transactions:read')
   async getAllAccounts(
     @CurrentUser() user: { userId: string; email: string },
     @Query() query: { take?: string; cursor?: string },
@@ -151,6 +156,7 @@ export class AccountsController {
    * Obtiene todas las cuentas en la papelera (soft-deleted) del usuario.
    */
   @Get('get/deleted')
+  @AllowScopes('accounts:read')
   async getDeletedAccounts(
     @CurrentUser() user: { userId: string; email: string },
     @Query() query: { take?: string; cursor?: string },
@@ -177,6 +183,7 @@ export class AccountsController {
    * Restaura una cuenta de la papelera.
    */
   @Post('restore/:account_id')
+  @AllowScopes('accounts:write')
   @CanUpdate('account', 'account_id', { includeDeleted: true })
   async restoreAccount(@ResolvedResource() account: Account) {
     return this.restoreAccountUseCase.execute(
@@ -187,6 +194,7 @@ export class AccountsController {
 
   /** Alias REST usado por la app y la cola offline. */
   @Put(':account_id/restore')
+  @AllowScopes('accounts:write')
   @CanUpdate('account', 'account_id', { includeDeleted: true })
   async restoreAccountAlias(@ResolvedResource() account: Account) {
     return this.restoreAccountUseCase.execute(
@@ -199,6 +207,7 @@ export class AccountsController {
    * Actualiza el saldo de una cuenta.
    */
   @Patch(':account_id/balance')
+  @AllowScopes('accounts:write')
   @CanUpdate('account', 'account_id')
   async updateBalance(
     @ResolvedResource() account: Account,
@@ -221,6 +230,7 @@ export class AccountsController {
    * @CanUpdate verifica automáticamente que el usuario sea dueño de la cuenta.
    */
   @Delete('delete/:account_id')
+  @AllowScopes('accounts:write')
   @CanUpdate('account', 'account_id')
   async deleteAccount(@ResolvedResource() account: Account) {
     return this.deleteAccountUseCase.execute(
@@ -231,6 +241,7 @@ export class AccountsController {
 
   /** Alias REST usado por la app y la cola offline. */
   @Delete(':account_id')
+  @AllowScopes('accounts:write')
   @CanUpdate('account', 'account_id')
   async deleteAccountAlias(@ResolvedResource() account: Account) {
     return this.deleteAccountUseCase.execute(

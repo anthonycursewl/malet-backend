@@ -1,0 +1,32 @@
+{
+  "name": "@malet/mcp",
+  "version": "0.1.0",
+  "description": "Servidor MCP para crear y consultar notas, transacciones y ventas de Malet con tokens de API con scopes.",
+  "type": "module",
+  "bin": {
+    "malet-mcp": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "tsc -p tsconfig.json --watch",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "dotenv": "^17.2.3",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^20.3.1",
+    "typescript": "^5.7.2"
+  }
+}

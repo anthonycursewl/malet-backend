@@ -24,6 +24,8 @@ import { CreditModule } from './context/credit/credit.module';
 import { ModulesModule } from './context/modules/modules.module';
 import { GymModule } from './context/gym/gym.module';
 import { NotesModule } from './context/notes/notes.module';
+import { ApiTokensModule } from './context/api-tokens/api-tokens.module';
+import { ApiTokenGuard } from './auth/guards/api-token.guard';
 
 @Module({
   imports: [
@@ -98,11 +100,16 @@ import { NotesModule } from './context/notes/notes.module';
     ModulesModule,
     GymModule,
     NotesModule,
+    ApiTokensModule,
   ],
   providers: [
     {
       provide: APP_GUARD,
       useClass: ThrottlerBehindProxyGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ApiTokenGuard,
     },
     {
       provide: APP_FILTER,

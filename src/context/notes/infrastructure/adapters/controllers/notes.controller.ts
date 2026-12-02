@@ -18,6 +18,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import { AllowScopes } from 'src/auth/decorators/api-scopes.decorator';
 import {
   DEFAULT_NOTES_TAKE,
   NOTE_IMAGE_MAX_BYTES,
@@ -62,6 +63,7 @@ export class NotesController {
 
   /** Lista liviana: extracto en vez del contenido completo. */
   @Get()
+  @AllowScopes('notes:read')
   async list(
     @CurrentUser() user: { userId: string },
     @Query() query: NotesQueryDto,
@@ -84,6 +86,7 @@ export class NotesController {
   }
 
   @Post()
+  @AllowScopes('notes:write')
   async create(
     @CurrentUser() user: { userId: string },
     @Body() dto: CreateNoteDto,
@@ -98,6 +101,7 @@ export class NotesController {
    * página pública. Campo multipart: `file`.
    */
   @Post('images')
+  @AllowScopes('notes:write')
   @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
   @UseFilters(NoteImageSizeFilter)
   @UseInterceptors(NOTE_IMAGE_INTERCEPTOR)
@@ -113,12 +117,14 @@ export class NotesController {
 
   /** Mapa completo de conocimiento (nodos y aristas). */
   @Get('graph')
+  @AllowScopes('notes:read')
   async graph(@CurrentUser() user: { userId: string }) {
     return this.notesUseCase.graph(user.userId);
   }
 
   /** Picker liviano para enlazar notas con `[[`. */
   @Get('link-targets')
+  @AllowScopes('notes:read')
   async linkTargets(
     @CurrentUser() user: { userId: string },
     @Query() query: LinkTargetsQueryDto,
@@ -133,6 +139,7 @@ export class NotesController {
   }
 
   @Get(':id')
+  @AllowScopes('notes:read')
   async detail(
     @CurrentUser() user: { userId: string },
     @Param('id') id: string,
@@ -150,6 +157,7 @@ export class NotesController {
   }
 
   @Put(':id')
+  @AllowScopes('notes:write')
   async update(
     @CurrentUser() user: { userId: string },
     @Param('id') id: string,
@@ -160,6 +168,7 @@ export class NotesController {
   }
 
   @Delete(':id')
+  @AllowScopes('notes:write')
   async softDelete(
     @CurrentUser() user: { userId: string },
     @Param('id') id: string,
@@ -169,6 +178,7 @@ export class NotesController {
   }
 
   @Put(':id/restore')
+  @AllowScopes('notes:write')
   async restore(
     @CurrentUser() user: { userId: string },
     @Param('id') id: string,
@@ -178,6 +188,7 @@ export class NotesController {
   }
 
   @Delete(':id/hard')
+  @AllowScopes('notes:write')
   async hardDelete(
     @CurrentUser() user: { userId: string },
     @Param('id') id: string,

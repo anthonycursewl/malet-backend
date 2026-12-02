@@ -36,6 +36,7 @@ import {
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import { AllowScopes } from 'src/auth/decorators/api-scopes.decorator';
 import {
   TransactionTagRepository,
   TRANSACTION_TAG_REPOSITORY_PORT,
@@ -60,6 +61,7 @@ export class TransactionController {
   ) {}
 
   @Post('save')
+  @AllowScopes('transactions:write')
   async save(
     @CurrentUser() user: { userId: string; email: string },
     @Body() tx: TransactionDto,
@@ -80,6 +82,7 @@ export class TransactionController {
   }
 
   @Get('history')
+  @AllowScopes('transactions:read')
   async history(
     @CurrentUser() user: { userId: string; email: string },
     @Query()
@@ -147,6 +150,7 @@ export class TransactionController {
   }
 
   @Put('complete/:id')
+  @AllowScopes('transactions:write')
   async complete(
     @CurrentUser() user: { userId: string; email: string },
     @Param('id') id: string,
@@ -161,6 +165,7 @@ export class TransactionController {
   }
 
   @Delete(':index_id')
+  @AllowScopes('transactions:write')
   async delete(
     @CurrentUser() user: { userId: string; email: string },
     @Param('index_id') index_id: string,
@@ -174,6 +179,7 @@ export class TransactionController {
   }
 
   @Post('restore/:index_id')
+  @AllowScopes('transactions:write')
   async restore(
     @CurrentUser() user: { userId: string; email: string },
     @Param('index_id') index_id: string,

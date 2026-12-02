@@ -1,6 +1,8 @@
 # compiled output
 /dist
 /node_modules
+/mcp/node_modules
+/mcp/dist
 /build
 
 # Logs

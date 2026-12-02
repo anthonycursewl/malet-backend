@@ -44,7 +44,8 @@ async function bootstrap() {
     if (
       path.startsWith('/notes') ||
       path.startsWith('/public/notes') ||
-      path.startsWith('/private/notes')
+      path.startsWith('/private/notes') ||
+      path.startsWith('/api-tokens')
     ) {
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Vary', 'Authorization, Origin');

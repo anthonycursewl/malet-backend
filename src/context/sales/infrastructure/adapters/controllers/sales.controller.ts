@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import { AllowScopes } from 'src/auth/decorators/api-scopes.decorator';
 import { DEFAULT_LIST_TAKE } from '../../../domain/constants';
 import {
   STORES_USECASE,
@@ -57,6 +58,7 @@ export class SalesController {
 
   /** Pre-computed totals for a date range (custom or preset). */
   @Get('summary')
+  @AllowScopes('sales:read')
   async summary(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -75,6 +77,7 @@ export class SalesController {
 
   /** Sales bucketed by day/week/month for a date range (custom or preset). */
   @Get('series')
+  @AllowScopes('sales:read')
   async series(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -93,6 +96,7 @@ export class SalesController {
   }
 
   @Get()
+  @AllowScopes('sales:read')
   async list(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -122,6 +126,7 @@ export class SalesController {
   }
 
   @Get(':id')
+  @AllowScopes('sales:read')
   async detail(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -133,6 +138,7 @@ export class SalesController {
   }
 
   @Post()
+  @AllowScopes('sales:write')
   async create(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -159,6 +165,7 @@ export class SalesController {
 
   /** Receipt issued for this sale (404 when it has none). */
   @Get(':id/receipt')
+  @AllowScopes('sales:read')
   async receipt(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -173,6 +180,7 @@ export class SalesController {
   }
 
   @Put(':id')
+  @AllowScopes('sales:write')
   async update(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -185,6 +193,7 @@ export class SalesController {
   }
 
   @Delete(':id')
+  @AllowScopes('sales:write')
   async softDelete(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -196,6 +205,7 @@ export class SalesController {
   }
 
   @Put(':id/restore')
+  @AllowScopes('sales:write')
   async restore(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,
@@ -207,6 +217,7 @@ export class SalesController {
   }
 
   @Delete(':id/hard')
+  @AllowScopes('sales:write')
   async hardDelete(
     @CurrentUser() user: { userId: string },
     @Param('store_id') store_id: string,

@@ -16,6 +16,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import { AllowScopes } from 'src/auth/decorators/api-scopes.decorator';
 import { DEFAULT_LIST_TAKE } from '../../../domain/constants';
 import {
   STORES_USECASE,
@@ -52,6 +53,7 @@ export class StoresController {
   ) {}
 
   @Post()
+  @AllowScopes('stores:write')
   async create(
     @CurrentUser() user: { userId: string },
     @Body() dto: CreateStoreDto,
@@ -61,6 +63,7 @@ export class StoresController {
   }
 
   @Get()
+  @AllowScopes('stores:read', 'sales:read')
   async list(
     @CurrentUser() user: { userId: string },
     @Query('take') takeQuery?: string,
@@ -84,6 +87,7 @@ export class StoresController {
   }
 
   @Get(':id')
+  @AllowScopes('stores:read', 'sales:read')
   async detail(
     @CurrentUser() user: { userId: string },
     @Param('id') id: string,
@@ -96,6 +100,7 @@ export class StoresController {
   }
 
   @Put(':id')
+  @AllowScopes('stores:write')
   async update(
     @CurrentUser() user: { userId: string },
     @Param('id') id: string,
@@ -108,6 +113,7 @@ export class StoresController {
 
   /** Foto de perfil de la tienda (el servidor genera las 3 resoluciones). */
   @Put(':id/avatar')
+  @AllowScopes('stores:write')
   @UseInterceptors(STORE_PHOTO_INTERCEPTOR)
   async updateAvatar(
     @CurrentUser() user: { userId: string },
@@ -120,6 +126,7 @@ export class StoresController {
 
   /** Banner de la tienda (el servidor genera las 3 resoluciones). */
   @Put(':id/banner')
+  @AllowScopes('stores:write')
   @UseInterceptors(STORE_PHOTO_INTERCEPTOR)
   async updateBanner(
     @CurrentUser() user: { userId: string },
@@ -151,6 +158,7 @@ export class StoresController {
   }
 
   @Delete(':id')
+  @AllowScopes('stores:write')
   async softDelete(
     @CurrentUser() user: { userId: string },
     @Param('id') id: string,
@@ -161,6 +169,7 @@ export class StoresController {
   }
 
   @Put(':id/restore')
+  @AllowScopes('stores:write')
   async restore(
     @CurrentUser() user: { userId: string },
     @Param('id') id: string,
@@ -170,6 +179,7 @@ export class StoresController {
   }
 
   @Delete(':id/hard')
+  @AllowScopes('stores:write')
   async hardDelete(
     @CurrentUser() user: { userId: string },
     @Param('id') id: string,
