@@ -1,4 +1,11 @@
-import 'dotenv/config'
+import { config as loadEnv } from 'dotenv'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+// Carga el .env del paquete aunque OpenCode arranque el proceso desde otro
+// directorio. Las variables ya presentes en el entorno tienen prioridad.
+const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+loadEnv({ path: resolve(packageRoot, '.env') })
 
 export type McpConfig = {
   apiUrl: string
