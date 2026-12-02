@@ -41,9 +41,16 @@ async function bootstrap() {
   // Notas y su analítica nunca deben quedar en cachés intermedias.
   app.use((req: any, res: any, next: () => void) => {
     const path: string = req.path ?? '';
-    if (path.startsWith('/notes') || path.startsWith('/public/notes')) {
+    if (
+      path.startsWith('/notes') ||
+      path.startsWith('/public/notes') ||
+      path.startsWith('/private/notes')
+    ) {
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Vary', 'Authorization, Origin');
+    }
+    if (path.startsWith('/private/notes')) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     }
     next();
   });

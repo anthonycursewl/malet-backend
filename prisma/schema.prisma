@@ -41,6 +41,8 @@ model user {
   gym_body_metrics          gym_body_metrics[]
   notes                     notes[]
   note_links                note_links[]
+  note_private_shares_created  note_private_shares[] @relation("note_private_share_creator")
+  note_private_shares_received note_private_shares[] @relation("note_private_share_recipient")
 }
 
 model verification_type {
@@ -805,8 +807,40 @@ model notes {
   views  note_views[]
   events note_events[]
 
+  private_shares note_private_shares[]
+
   @@index([user_id, pinned, updated_at])
   @@index([deleted_at])
+}
+
+/// Enlaces privados con expiración y comparticiones directas con usuarios.
+/// Los enlaces guardan solo el hash SHA-256 del token; el token en claro se
+/// entrega una única vez al crearlo.
+model note_private_shares {
+  id                  String    @id @db.VarChar(255)
+  note_id             String    @db.VarChar(255)
+  /// Dueño que creó la compartición.
+  created_by          String    @db.VarChar(255)
+  /// `link` (token) | `user` (usuario concreto).
+  kind                String    @db.VarChar(8)
+  /// Solo para `kind = link`.
+  token_hash          String?   @unique @db.VarChar(64)
+  /// Solo para `kind = user`.
+  shared_with_user_id String?   @db.VarChar(255)
+  label               String?   @db.VarChar(120)
+  expires_at          DateTime? @db.Timestamptz(6)
+  revoked_at          DateTime? @db.Timestamptz(6)
+  created_at          DateTime  @default(now()) @db.Timestamptz(6)
+  last_viewed_at      DateTime? @db.Timestamptz(6)
+  view_count          Int       @default(0)
+
+  note        notes @relation(fields: [note_id], references: [id], onDelete: Cascade)
+  creator     user  @relation("note_private_share_creator", fields: [created_by], references: [id], onDelete: Cascade)
+  shared_with user? @relation("note_private_share_recipient", fields: [shared_with_user_id], references: [id], onDelete: Cascade)
+
+  @@index([note_id])
+  @@index([shared_with_user_id])
+  @@index([expires_at])
 }
 
 /// Enlaces wiki `[[Título]]` entre notas. Se recalculan al guardar la fuente.
