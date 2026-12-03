@@ -21,7 +21,9 @@ export function loadConfig(): McpConfig {
     )
   }
 
-  const apiUrl = (process.env.MALET_API_URL ?? 'http://localhost:4005').trim()
+  const apiUrl = (
+    process.env.MALET_API_URL ?? 'https://api.fn.malet.app'
+  ).trim()
   const timeoutMs = Number(process.env.MALET_API_TIMEOUT_MS ?? 20_000)
 
   return {

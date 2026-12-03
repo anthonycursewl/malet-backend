@@ -37,14 +37,18 @@ npm run build
 | Variable | Obligatoria | Descripción |
 | --- | --- | --- |
 | `MALET_API_TOKEN` | Sí | Token `mlt_...` creado en Ajustes. |
-| `MALET_API_URL` | No | URL del backend. Por defecto `http://localhost:4005`. |
+| `MALET_API_URL` | No | URL del backend. Por defecto `https://api.fn.malet.app`. Usa `http://localhost:4005` solo para desarrollo local. |
 | `MALET_API_TIMEOUT_MS` | No | Timeout de cada petición. Por defecto `20000`. |
 
-Puedes crear un `.env` en `mcp/` para desarrollo local:
+Puedes crear un `.env` en `mcp/`:
 
 ```env
-MALET_API_URL=http://localhost:4005
+# Producción
+MALET_API_URL=https://api.fn.malet.app
 MALET_API_TOKEN=mlt_tu_token
+
+# Desarrollo local (opcional)
+# MALET_API_URL=http://localhost:4005
 ```
 
 No subas ese archivo a git.
@@ -65,7 +69,7 @@ Añade el servidor a tu configuración (`opencode.jsonc` global o del proyecto):
           "C:/ruta/a/malet-backend/mcp/dist/index.js"
         ],
         "environment": {
-          "MALET_API_URL": "http://localhost:4005",
+          "MALET_API_URL": "https://api.fn.malet.app",
           "MALET_API_TOKEN": "{env:MALET_API_TOKEN}"
         }
       }
