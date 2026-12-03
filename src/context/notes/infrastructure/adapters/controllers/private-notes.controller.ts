@@ -18,13 +18,13 @@ export class PrivateNotesController {
     private readonly noteShareUseCase: NoteShareUseCase,
   ) {}
 
-  @Get('by-id/:id')
+  @Get('by-id/:ref')
   @UseGuards(JwtAuthGuard)
   async getForUser(
     @CurrentUser() user: { userId: string },
-    @Param('id') id: string,
+    @Param('ref') ref: string,
   ) {
-    return this.noteShareUseCase.getForUser(user.userId, id);
+    return this.noteShareUseCase.getForUser(user.userId, ref);
   }
 
   /** 60 lecturas/min por IP; el 404 es uniforme para cualquier token inválido. */

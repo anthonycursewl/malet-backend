@@ -1,8 +1,5 @@
 import { createHash } from 'crypto';
-import {
-  BadRequestException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { NoteShareService } from './note-share.service';
 import { Note } from '../domain/entities/note.entity';
 import { NoteRepository } from '../domain/ports/out/note.repository';
@@ -209,14 +206,15 @@ describe('NoteShareService', () => {
 
   describe('revoke', () => {
     it('revokes an active share owned by the caller', async () => {
-      notes.findById.mockResolvedValue(makeNote());
+      const note = makeNote();
+      notes.findById.mockResolvedValue(note);
       shares.revoke.mockResolvedValue(true);
 
       await expect(
         service.revoke(ownerId, noteId, 'share-1'),
       ).resolves.toBeUndefined();
       expect(shares.revoke).toHaveBeenCalledWith(
-        noteId,
+        note.getId(),
         'share-1',
         expect.any(Date),
       );
@@ -315,6 +313,7 @@ describe('NoteShareService', () => {
           raw_title: 'Otra nota',
           alias: null,
           target_note_id: 'note-2',
+          target_slug: 'otra-nota',
         },
       ]);
       notes.findPublicBacklinks.mockResolvedValue([]);
@@ -327,11 +326,23 @@ describe('NoteShareService', () => {
           raw_title: 'Otra nota',
           alias: null,
           target_note_id: 'note-2',
+          target_slug: 'otra-nota',
           normalized_title: 'otra nota',
         },
       ]);
       expect(article.linkMap).toEqual({ 'otra nota': 'note-2' });
       expect(shares.findActiveUserShare).not.toHaveBeenCalled();
+    });
+
+    it('resolves the article ref by slug and keeps the internal UUID', async () => {
+      const note = makeNote();
+      shares.findNoteWithOwner.mockResolvedValue({ note, author: owner });
+
+      const article = await service.getForUser(ownerId, 'nota-privada');
+
+      expect(shares.findNoteWithOwner).toHaveBeenCalledWith('nota-privada');
+      expect(article.id).toBe(note.getId());
+      expect(article.slug).toBe(note.getSlug());
     });
 
     it('lets a user with an active share read the note', async () => {
@@ -368,9 +379,9 @@ describe('NoteShareService', () => {
     it('returns 404 for a missing or deleted note', async () => {
       shares.findNoteWithOwner.mockResolvedValue(null);
 
-      await expect(
-        service.getForUser(ownerId, noteId),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.getForUser(ownerId, noteId)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
   });
 

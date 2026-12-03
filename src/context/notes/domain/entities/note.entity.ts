@@ -1,11 +1,14 @@
 import { randomUUID } from 'crypto';
 import { MAX_NOTE_TITLE_LENGTH, NOTE_EXCERPT_LENGTH } from '../constants';
+import { normalizeSlug, slugifyTitle } from '../note-slug';
 
 export interface NotePrimitives {
   id: string;
   user_id: string;
   title: string;
   content: string;
+  /** Identificador legible y estable (único global). */
+  slug: string;
   pinned: boolean;
   is_public: boolean;
   show_author: boolean;
@@ -17,6 +20,7 @@ export interface NotePrimitives {
 /** Lightweight shape for the list (no full content). */
 export interface NoteSummaryPrimitives {
   id: string;
+  slug: string;
   title: string;
   excerpt: string;
   word_count: number;
@@ -31,6 +35,8 @@ export interface NoteCreateInput {
   user_id: string;
   title?: string;
   content?: string;
+  /** Slug explícito (se normaliza); por defecto se deriva del título. */
+  slug?: string;
   pinned?: boolean;
   is_public?: boolean;
   show_author?: boolean;
@@ -39,6 +45,8 @@ export interface NoteCreateInput {
 export interface NoteUpdateInput {
   title?: string;
   content?: string;
+  /** Cambio explícito de slug; el título nunca lo modifica por sí solo. */
+  slug?: string;
   pinned?: boolean;
   is_public?: boolean;
   show_author?: boolean;
@@ -101,6 +109,7 @@ export class Note {
   private readonly user_id: string;
   private readonly title: string;
   private readonly content: string;
+  private readonly slug: string;
   private readonly pinned: boolean;
   private readonly is_public: boolean;
   private readonly show_author: boolean;
@@ -119,11 +128,13 @@ export class Note {
     created_at: Date,
     updated_at: Date,
     deleted_at: Date | null,
+    slug: string,
   ) {
     this.id = id;
     this.user_id = user_id;
     this.title = title;
     this.content = content;
+    this.slug = normalizeSlug(slug) || slugifyTitle(title);
     this.pinned = pinned;
     this.is_public = is_public;
     this.show_author = show_author;
@@ -134,10 +145,12 @@ export class Note {
 
   static create(data: NoteCreateInput): Note {
     const now = new Date();
+    const title = normalizeTitle(data.title);
+
     return new Note(
       randomUUID(),
       data.user_id,
-      normalizeTitle(data.title),
+      title,
       data.content ?? '',
       data.pinned === true,
       data.is_public === true,
@@ -145,6 +158,7 @@ export class Note {
       now,
       now,
       null,
+      data.slug !== undefined ? data.slug : slugifyTitle(title),
     );
   }
 
@@ -160,6 +174,7 @@ export class Note {
       primitives.created_at,
       primitives.updated_at,
       primitives.deleted_at ?? null,
+      primitives.slug,
     );
   }
 
@@ -169,6 +184,7 @@ export class Note {
       user_id: this.user_id,
       title: this.title,
       content: this.content,
+      slug: this.slug,
       pinned: this.pinned,
       is_public: this.is_public,
       show_author: this.show_author,
@@ -182,6 +198,7 @@ export class Note {
   toSummary(): NoteSummaryPrimitives {
     return {
       id: this.id,
+      slug: this.slug,
       title: this.title,
       excerpt: noteExcerpt(this.content),
       word_count: noteWordCount(this.content),
@@ -195,6 +212,10 @@ export class Note {
 
   getId(): string {
     return this.id;
+  }
+
+  getSlug(): string {
+    return this.slug;
   }
 
   getUserId(): string {
@@ -255,6 +276,8 @@ export class Note {
       this.created_at,
       new Date(),
       this.deleted_at,
+      // El título no cambia el slug: solo un `slug` explícito lo reemplaza.
+      data.slug !== undefined ? data.slug : this.slug,
     );
   }
 
@@ -271,6 +294,7 @@ export class Note {
       this.created_at,
       now,
       now,
+      this.slug,
     );
   }
 
@@ -286,6 +310,7 @@ export class Note {
       this.created_at,
       new Date(),
       null,
+      this.slug,
     );
   }
 }

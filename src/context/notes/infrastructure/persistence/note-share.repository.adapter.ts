@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma.service';
 import { Note } from '../../domain/entities/note.entity';
+import { isUuid } from '../../domain/note-slug';
 import {
   ActiveLinkShareResult,
   CreateNoteShareData,
@@ -44,6 +45,7 @@ export class NoteShareRepositoryAdapter implements NoteShareRepository {
       user_id: row.user_id,
       title: row.title,
       content: row.content,
+      slug: row.slug,
       pinned: row.pinned === true,
       is_public: row.is_public === true,
       show_author: row.show_author !== false,
@@ -236,9 +238,13 @@ export class NoteShareRepositoryAdapter implements NoteShareRepository {
     };
   }
 
-  async findNoteWithOwner(note_id: string): Promise<NoteWithOwner | null> {
+  async findNoteWithOwner(note_ref: string): Promise<NoteWithOwner | null> {
+    const ref = (note_ref ?? '').trim();
     const row = await this.prisma.notes.findFirst({
-      where: { id: note_id, deleted_at: null },
+      where: {
+        ...(isUuid(ref) ? { id: ref } : { slug: ref.toLowerCase() }),
+        deleted_at: null,
+      },
       include: {
         user: { select: SHARE_AUTHOR_SELECT },
       },

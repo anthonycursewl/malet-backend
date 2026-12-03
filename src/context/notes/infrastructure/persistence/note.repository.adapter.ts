@@ -12,10 +12,17 @@ import {
 } from '../../domain/ports/out/note.repository';
 import { Note, NoteLinkPrimitives } from '../../domain/entities/note.entity';
 import { NoteGraph } from '../../domain/graph';
+import { isUuid } from '../../domain/note-slug';
 
 @Injectable()
 export class NoteRepositoryAdapter implements NoteRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Filtro por UUID interno o slug legible (mismo parámetro `:ref`). */
+  private referenceWhere(ref: string) {
+    const value = (ref ?? '').trim();
+    return isUuid(value) ? { id: value } : { slug: value.toLowerCase() };
+  }
 
   private toEntity(row: any): Note {
     return Note.fromPrimitives({
@@ -23,6 +30,7 @@ export class NoteRepositoryAdapter implements NoteRepository {
       user_id: row.user_id,
       title: row.title,
       content: row.content,
+      slug: row.slug,
       pinned: row.pinned === true,
       is_public: row.is_public === true,
       show_author: row.show_author !== false,
@@ -41,6 +49,7 @@ export class NoteRepositoryAdapter implements NoteRepository {
         user_id: data.user_id,
         title: data.title,
         content: data.content,
+        slug: data.slug,
         pinned: data.pinned,
         is_public: data.is_public,
         show_author: data.show_author,
@@ -55,11 +64,11 @@ export class NoteRepositoryAdapter implements NoteRepository {
 
   async findById(
     user_id: string,
-    id: string,
+    ref: string,
     include_deleted = false,
   ): Promise<Note | null> {
     const result = await this.prisma.notes.findFirst({
-      where: { id, user_id },
+      where: { user_id, ...this.referenceWhere(ref) },
     });
 
     if (!result || (!include_deleted && result.deleted_at !== null)) {
@@ -69,9 +78,13 @@ export class NoteRepositoryAdapter implements NoteRepository {
     return this.toEntity(result);
   }
 
-  async findPublicById(id: string): Promise<PublicNoteResult | null> {
+  async findPublicById(ref: string): Promise<PublicNoteResult | null> {
     const row = await this.prisma.notes.findFirst({
-      where: { id, is_public: true, deleted_at: null },
+      where: {
+        ...this.referenceWhere(ref),
+        is_public: true,
+        deleted_at: null,
+      },
       include: {
         user: {
           select: {
@@ -125,6 +138,7 @@ export class NoteRepositoryAdapter implements NoteRepository {
         raw_title: true,
         alias: true,
         target_note_id: true,
+        target: { select: { slug: true } },
       },
       orderBy: { raw_title: 'asc' },
     });
@@ -136,6 +150,7 @@ export class NoteRepositoryAdapter implements NoteRepository {
         raw_title: row.raw_title,
         alias: row.alias ?? null,
         target_note_id: row.target_note_id,
+        target_slug: row.target?.slug ?? null,
       });
     }
     return links;
@@ -192,6 +207,7 @@ export class NoteRepositoryAdapter implements NoteRepository {
       data: {
         title: data.title,
         content: data.content,
+        slug: data.slug,
         pinned: data.pinned,
         is_public: data.is_public,
         show_author: data.show_author,
@@ -223,6 +239,18 @@ export class NoteRepositoryAdapter implements NoteRepository {
 
   async hardDelete(id: string): Promise<void> {
     await this.prisma.notes.delete({ where: { id } });
+  }
+
+  async slugExists(slug: string, exclude_id?: string): Promise<boolean> {
+    const row = await this.prisma.notes.findFirst({
+      where: {
+        slug,
+        ...(exclude_id && { id: { not: exclude_id } }),
+      },
+      select: { id: true },
+    });
+
+    return row !== null;
   }
 
   async findByTitle(

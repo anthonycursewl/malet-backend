@@ -22,15 +22,16 @@ export class PublicNotesController {
     default: { limit: 60, ttl: 60_000 },
     long: { limit: 600, ttl: 3_600_000 },
   })
-  @Get(':id')
-  async get(@Param('id') id: string) {
+  @Get(':ref')
+  async get(@Param('ref') ref: string) {
     const { note, author, links, backlinks } =
-      await this.notesUseCase.getPublicById(id);
+      await this.notesUseCase.getPublicById(ref);
     const data = note.toPrimitives();
     const summary = note.toSummary();
 
     return {
       id: data.id,
+      slug: data.slug,
       title: data.title,
       content: data.content,
       pinned: data.pinned,
@@ -48,6 +49,7 @@ export class PublicNotesController {
         raw_title: link.raw_title,
         alias: link.alias,
         target_note_id: link.target_note_id,
+        target_slug: link.target_slug,
         normalized_title: normalizeWikiLinkTitle(link.raw_title),
       })),
       /** Título normalizado → id de la nota destino pública. */
@@ -59,6 +61,7 @@ export class PublicNotesController {
       ),
       backlinks: backlinks.map((backlink) => ({
         id: backlink.getId(),
+        slug: backlink.getSlug(),
         title: backlink.getTitle(),
         updated_at: backlink.getUpdatedAt(),
       })),

@@ -138,15 +138,15 @@ export class NotesController {
     return { data: targets };
   }
 
-  @Get(':id')
+  @Get(':ref')
   @AllowScopes('notes:read')
   async detail(
     @CurrentUser() user: { userId: string },
-    @Param('id') id: string,
+    @Param('ref') ref: string,
   ) {
     const { note, links, backlinks } = await this.notesUseCase.getDetail(
       user.userId,
-      id,
+      ref,
     );
 
     return {
@@ -156,44 +156,44 @@ export class NotesController {
     };
   }
 
-  @Put(':id')
+  @Put(':ref')
   @AllowScopes('notes:write')
   async update(
     @CurrentUser() user: { userId: string },
-    @Param('id') id: string,
+    @Param('ref') ref: string,
     @Body() dto: UpdateNoteDto,
   ) {
-    const note = await this.notesUseCase.update(user.userId, id, dto);
+    const note = await this.notesUseCase.update(user.userId, ref, dto);
     return note.toPrimitives();
   }
 
-  @Delete(':id')
+  @Delete(':ref')
   @AllowScopes('notes:write')
   async softDelete(
     @CurrentUser() user: { userId: string },
-    @Param('id') id: string,
+    @Param('ref') ref: string,
   ) {
-    const note = await this.notesUseCase.softDelete(user.userId, id);
+    const note = await this.notesUseCase.softDelete(user.userId, ref);
     return note.toPrimitives();
   }
 
-  @Put(':id/restore')
+  @Put(':ref/restore')
   @AllowScopes('notes:write')
   async restore(
     @CurrentUser() user: { userId: string },
-    @Param('id') id: string,
+    @Param('ref') ref: string,
   ) {
-    const note = await this.notesUseCase.restore(user.userId, id);
+    const note = await this.notesUseCase.restore(user.userId, ref);
     return note.toPrimitives();
   }
 
-  @Delete(':id/hard')
+  @Delete(':ref/hard')
   @AllowScopes('notes:write')
   async hardDelete(
     @CurrentUser() user: { userId: string },
-    @Param('id') id: string,
+    @Param('ref') ref: string,
   ) {
-    await this.notesUseCase.hardDelete(user.userId, id);
+    await this.notesUseCase.hardDelete(user.userId, ref);
     return { success: true };
   }
 }

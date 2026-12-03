@@ -71,6 +71,7 @@ describe('NotesService', () => {
       findBacklinks: jest.fn().mockResolvedValue([]),
       resolvePendingLinks: jest.fn().mockResolvedValue(0),
       findSourceNotesByTarget: jest.fn().mockResolvedValue([]),
+      slugExists: jest.fn().mockResolvedValue(false),
       getGraph: jest
         .fn()
         .mockResolvedValue({ nodes: [], edges: [], truncated: false }),
@@ -97,11 +98,55 @@ describe('NotesService', () => {
 
     expect(note.getUserId()).toBe('user-1');
     expect(note.getTitle()).toBe('Hola');
+    expect(note.getSlug()).toBe('hola');
     expect(note.getContent()).toBe('');
     expect(note.isPinned()).toBe(false);
     expect(note.isPublic()).toBe(false);
     expect(note.isAuthorVisible()).toBe(false);
     expect(repository.save).toHaveBeenCalled();
+  });
+
+  it('generates the slug from the title (accents, ñ and emojis removed)', async () => {
+    const note = await service.create('user-1', {
+      title: 'Canción de Año 🎉',
+    });
+
+    expect(note.getSlug()).toBe('cancion-de-ano');
+  });
+
+  it('adds a numeric suffix when the generated slug already exists', async () => {
+    repository.slugExists.mockImplementation(
+      async (slug) => slug === 'mi-nota',
+    );
+
+    const note = await service.create('user-1', { title: 'Mi nota' });
+
+    expect(note.getSlug()).toBe('mi-nota-2');
+  });
+
+  it('keeps the slug stable when the title changes', async () => {
+    const note = await service.create('user-1', { title: 'Título original' });
+    repository.findById.mockResolvedValue(note);
+
+    const updated = await service.update('user-1', note.getSlug(), {
+      title: 'Título nuevo',
+    });
+
+    expect(updated.getTitle()).toBe('Título nuevo');
+    expect(updated.getSlug()).toBe('titulo-original');
+  });
+
+  it('accepts an explicit slug, normalized, and rejects duplicates', async () => {
+    const note = await service.create('user-1', {
+      title: 'Otra',
+      slug: 'Mi Slug Personal',
+    });
+    expect(note.getSlug()).toBe('mi-slug-personal');
+
+    repository.slugExists.mockResolvedValue(true);
+    await expect(
+      service.create('user-1', { title: 'Tercera', slug: 'ocupado' }),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('creates a note with the author hidden and toggles it later', async () => {
@@ -298,6 +343,7 @@ describe('NotesService', () => {
         raw_title: 'Receta',
         alias: null,
         target_note_id: 'note-public-2',
+        target_slug: 'receta',
       },
     ]);
     repository.findPublicBacklinks.mockResolvedValue([makeNote()]);
@@ -306,7 +352,12 @@ describe('NotesService', () => {
     expect(publicResult.note.isPublic()).toBe(true);
     expect(publicResult.author).toEqual(author);
     expect(publicResult.links).toEqual([
-      { raw_title: 'Receta', alias: null, target_note_id: 'note-public-2' },
+      {
+        raw_title: 'Receta',
+        alias: null,
+        target_note_id: 'note-public-2',
+        target_slug: 'receta',
+      },
     ]);
     expect(publicResult.backlinks).toHaveLength(1);
     expect(repository.findPublicLinksBySource).toHaveBeenCalledWith(

@@ -49,6 +49,8 @@ export interface PublicNoteLink {
   raw_title: string;
   alias: string | null;
   target_note_id: string;
+  /** Slug público del destino (para construir URLs legibles). */
+  target_slug: string | null;
 }
 
 export interface ListLinkTargetsOptions {
@@ -60,14 +62,18 @@ export interface ListLinkTargetsOptions {
 
 export interface NoteRepository {
   save(note: Note): Promise<Note>;
+  /** `ref` puede ser el UUID interno o el slug legible. */
   findById(
     user_id: string,
-    id: string,
+    ref: string,
     include_deleted?: boolean,
   ): Promise<Note | null>;
   findMany(options: ListNotesOptions): Promise<Note[]>;
-  /** Nota pública (no borrada) + autor; `null` si no es visible. */
-  findPublicById(id: string): Promise<PublicNoteResult | null>;
+  /** Nota pública (no borrada) + autor; acepta UUID o slug. */
+  findPublicById(ref: string): Promise<PublicNoteResult | null>;
+
+  /** `true` si el slug ya está ocupado (incluye notas borradas). */
+  slugExists(slug: string, exclude_id?: string): Promise<boolean>;
 
   /**
    * Enlaces salientes de la nota que apuntan a notas **públicas** y no

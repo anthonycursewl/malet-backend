@@ -3,6 +3,7 @@ import {
   MAX_NOTE_CONTENT_LENGTH,
   MAX_NOTE_TITLE_LENGTH,
 } from '../../domain/constants';
+import { NOTE_SLUG_MAX_LENGTH } from '../../domain/note-slug';
 
 export class CreateNoteDto {
   /** Título visible. Vacío → la app muestra "Sin título". */
@@ -12,6 +13,17 @@ export class CreateNoteDto {
     message: `title must be ${MAX_NOTE_TITLE_LENGTH} characters or fewer`,
   })
   title?: string;
+
+  /**
+   * Slug explícito opcional. Se normaliza (minúsculas, sin acentos/emojis).
+   * Si se omite, se genera a partir del título.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(NOTE_SLUG_MAX_LENGTH, {
+    message: `slug must be ${NOTE_SLUG_MAX_LENGTH} characters or fewer`,
+  })
+  slug?: string;
 
   /** Markdown crudo (se renderiza en el cliente). */
   @IsOptional()

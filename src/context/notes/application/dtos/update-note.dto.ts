@@ -3,6 +3,7 @@ import {
   MAX_NOTE_CONTENT_LENGTH,
   MAX_NOTE_TITLE_LENGTH,
 } from '../../domain/constants';
+import { NOTE_SLUG_MAX_LENGTH } from '../../domain/note-slug';
 
 export class UpdateNoteDto {
   @IsOptional()
@@ -11,6 +12,14 @@ export class UpdateNoteDto {
     message: `title must be ${MAX_NOTE_TITLE_LENGTH} characters or fewer`,
   })
   title?: string;
+
+  /** Cambio explícito de slug (normalizado). El título no lo cambia solo. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(NOTE_SLUG_MAX_LENGTH, {
+    message: `slug must be ${NOTE_SLUG_MAX_LENGTH} characters or fewer`,
+  })
+  slug?: string;
 
   @IsOptional()
   @IsString()

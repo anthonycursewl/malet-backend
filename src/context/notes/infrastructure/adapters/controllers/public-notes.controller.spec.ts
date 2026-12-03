@@ -16,6 +16,7 @@ describe('PublicNotesController', () => {
       id: 'note-1',
       user_id: 'user-1',
       title: 'Mi artículo',
+      slug: 'mi-articulo',
       content: '# Hola\n\nMira [[Receta]] y [[Otra nota|alias]]',
       pinned: false,
       is_public: true,
@@ -54,11 +55,13 @@ describe('PublicNotesController', () => {
           raw_title: 'Receta',
           alias: null,
           target_note_id: 'note-public-2',
+          target_slug: 'receta',
         },
         {
           raw_title: 'Otra nota',
           alias: 'alias',
           target_note_id: 'note-public-3',
+          target_slug: 'otra-nota',
         },
       ],
       backlinks: [
@@ -75,6 +78,7 @@ describe('PublicNotesController', () => {
     expect(result).toEqual(
       expect.objectContaining({
         id: 'note-1',
+        slug: 'mi-articulo',
         title: 'Mi artículo',
         is_public: true,
         author: expect.objectContaining({ username: 'owner' }),
@@ -85,12 +89,14 @@ describe('PublicNotesController', () => {
         raw_title: 'Receta',
         alias: null,
         target_note_id: 'note-public-2',
+        target_slug: 'receta',
         normalized_title: 'receta',
       },
       {
         raw_title: 'Otra nota',
         alias: 'alias',
         target_note_id: 'note-public-3',
+        target_slug: 'otra-nota',
         normalized_title: 'otra nota',
       },
     ]);
@@ -99,12 +105,30 @@ describe('PublicNotesController', () => {
       'otra nota': 'note-public-3',
     });
     expect(result.backlinks).toEqual([
-      expect.objectContaining({ title: 'Índice público' }),
+      expect.objectContaining({
+        title: 'Índice público',
+        slug: expect.any(String),
+      }),
     ]);
     // Campos de artículo calculados sin exponer el contenido crudo extra.
     expect(result.word_count).toBeGreaterThan(0);
     expect(result.excerpt).toContain('Hola');
     expect(result.show_author).toBe(true);
+  });
+
+  it('forwards a slug ref to the use case (legacy UUID keeps working)', async () => {
+    useCase.getPublicById.mockResolvedValue({
+      note: makePublicNote(),
+      author: null,
+      links: [],
+      backlinks: [],
+    });
+
+    const result = await controller.get('mi-articulo');
+
+    expect(useCase.getPublicById).toHaveBeenCalledWith('mi-articulo');
+    expect(result.slug).toBe('mi-articulo');
+    expect(result.id).toBe('note-1');
   });
 
   it('hides every author field when show_author is false', async () => {

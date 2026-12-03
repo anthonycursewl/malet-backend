@@ -52,11 +52,12 @@ export class NoteShareService implements NoteShareUseCase {
 
   async create(
     user_id: string,
-    note_id: string,
+    note_ref: string,
     input: CreateNoteShareInput,
   ): Promise<CreatedNoteShare> {
-    // `findById` excluye notas borradas y exige que el usuario sea el dueño.
-    await this.assertOwnedNote(user_id, note_id);
+    // `findById` resuelve UUID o slug, excluye borradas y exige ser el dueño.
+    const note = await this.assertOwnedNote(user_id, note_ref);
+    const note_id = note.getId();
 
     if (input.kind !== 'link' && input.kind !== 'user') {
       throw new BadRequestException('Invalid share kind');
@@ -72,9 +73,9 @@ export class NoteShareService implements NoteShareUseCase {
     return this.createUserShare(user_id, note_id, input, label, expires_at);
   }
 
-  async list(user_id: string, note_id: string): Promise<NoteShareListItem[]> {
-    await this.assertOwnedNote(user_id, note_id);
-    const shares = await this.shareRepository.listByNote(note_id);
+  async list(user_id: string, note_ref: string): Promise<NoteShareListItem[]> {
+    const note = await this.assertOwnedNote(user_id, note_ref);
+    const shares = await this.shareRepository.listByNote(note.getId());
 
     return shares.map((share) => ({
       id: share.id,
@@ -89,13 +90,13 @@ export class NoteShareService implements NoteShareUseCase {
 
   async revoke(
     user_id: string,
-    note_id: string,
+    note_ref: string,
     share_id: string,
   ): Promise<void> {
-    await this.assertOwnedNote(user_id, note_id);
+    const note = await this.assertOwnedNote(user_id, note_ref);
 
     const revoked = await this.shareRepository.revoke(
-      note_id,
+      note.getId(),
       share_id,
       new Date(),
     );
@@ -111,11 +112,7 @@ export class NoteShareService implements NoteShareUseCase {
     const search = (query ?? '').trim();
     if (!search) return [];
 
-    return this.shareRepository.searchUsers(
-      user_id,
-      search,
-      MAX_SHARE_TARGETS,
-    );
+    return this.shareRepository.searchUsers(user_id, search, MAX_SHARE_TARGETS);
   }
 
   async sharedWithMe(user_id: string): Promise<SharedWithMeItem[]> {
@@ -125,6 +122,7 @@ export class NoteShareService implements NoteShareUseCase {
       const summary = note.toSummary();
       return {
         id: summary.id,
+        slug: summary.slug,
         title: summary.title,
         excerpt: summary.excerpt,
         word_count: summary.word_count,
@@ -138,13 +136,15 @@ export class NoteShareService implements NoteShareUseCase {
 
   async getForUser(
     user_id: string,
-    note_id: string,
+    note_ref: string,
   ): Promise<PrivateNoteArticle> {
-    const result = await this.shareRepository.findNoteWithOwner(note_id);
+    const result = await this.shareRepository.findNoteWithOwner(note_ref);
     // 404 uniforme: no se distingue "no existe" de "sin permiso".
     if (!result) {
       throw new NotFoundException('Note not found');
     }
+
+    const note_id = result.note.getId();
 
     if (result.note.getUserId() === user_id) {
       return this.buildArticle(result.note, result.author, null);
@@ -190,7 +190,10 @@ export class NoteShareService implements NoteShareUseCase {
     });
   }
 
-  private async assertOwnedNote(user_id: string, note_id: string): Promise<Note> {
+  private async assertOwnedNote(
+    user_id: string,
+    note_id: string,
+  ): Promise<Note> {
     const note = await this.noteRepository.findById(user_id, note_id);
     if (!note) {
       throw new NotFoundException('Note not found');
@@ -244,7 +247,9 @@ export class NoteShareService implements NoteShareUseCase {
       throw new BadRequestException('userId is required for user shares');
     }
     if (target_id === user_id) {
-      throw new BadRequestException('No puedes compartir una nota contigo mismo');
+      throw new BadRequestException(
+        'No puedes compartir una nota contigo mismo',
+      );
     }
 
     const target = await this.shareRepository.findUserById(target_id);
@@ -328,6 +333,7 @@ export class NoteShareService implements NoteShareUseCase {
 
     return {
       id: note.getId(),
+      slug: note.getSlug(),
       title: note.getTitle(),
       content: note.getContent(),
       excerpt: summary.excerpt,
@@ -339,6 +345,7 @@ export class NoteShareService implements NoteShareUseCase {
         raw_title: link.raw_title,
         alias: link.alias,
         target_note_id: link.target_note_id,
+        target_slug: link.target_slug,
         normalized_title: normalizeWikiLinkTitle(link.raw_title),
       })),
       linkMap: Object.fromEntries(
@@ -349,6 +356,7 @@ export class NoteShareService implements NoteShareUseCase {
       ),
       backlinks: backlinks.map((backlink) => ({
         id: backlink.getId(),
+        slug: backlink.getSlug(),
         title: backlink.getTitle(),
         updated_at: backlink.getUpdatedAt(),
       })),

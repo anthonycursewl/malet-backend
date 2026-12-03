@@ -20,6 +20,11 @@ import {
 import { Note } from '../domain/entities/note.entity';
 import { NoteGraph } from '../domain/graph';
 import {
+  normalizeSlug,
+  resolveUniqueSlug,
+  slugifyTitle,
+} from '../domain/note-slug';
+import {
   FILE_STORAGE_PORT,
   FileStoragePort,
 } from 'src/shared/infrastructure/file-storage/file-storage.port';
@@ -47,7 +52,8 @@ import { SafeBrowsingService } from './safe-browsing.service';
  */
 function extractImageUrls(content: string): string[] {
   const urls = new Set<string>();
-  const markdown = /!\[[^\]]*\]\(\s*<?(https?:\/\/[^\s)>]+)>?\s*(?:"[^"]*")?\s*\)/g;
+  const markdown =
+    /!\[[^\]]*\]\(\s*<?(https?:\/\/[^\s)>]+)>?\s*(?:"[^"]*")?\s*\)/g;
   const html = /<img[^>]+src=["'](https?:\/\/[^"']+)["']/gi;
 
   for (const match of content.matchAll(markdown)) {
@@ -197,11 +203,14 @@ export class NotesService implements NotesUseCase {
       await this.safeBrowsing.assertSafe(dto.content ?? '');
     }
 
+    const slug = await this.resolveSlug(dto.slug, dto.title);
+
     const note = await this.noteRepository.save(
       Note.create({
         user_id,
         title: dto.title,
         content: dto.content,
+        slug,
         pinned: dto.pinned,
         is_public: dto.is_public,
         show_author: dto.show_author,
@@ -229,6 +238,12 @@ export class NotesService implements NotesUseCase {
       }
     }
 
+    // Solo un slug explícito cambia el slug; el título nunca lo hace.
+    const slug =
+      dto.slug !== undefined
+        ? await this.resolveExplicitSlug(dto.slug, note)
+        : undefined;
+
     const oldTitle = note.getTitle();
     const contentChanged = dto.content !== undefined;
     const publishing = dto.is_public === true && !note.isPublic();
@@ -238,7 +253,9 @@ export class NotesService implements NotesUseCase {
       await this.safeBrowsing.assertSafe(dto.content ?? note.getContent());
     }
 
-    const updated = await this.noteRepository.update(note.update(dto));
+    const updated = await this.noteRepository.update(
+      note.update({ ...dto, slug }),
+    );
     const titleChanged =
       updated.getTitle().trim().toLowerCase() !== oldTitle.trim().toLowerCase();
 
@@ -287,6 +304,37 @@ export class NotesService implements NotesUseCase {
     await Promise.allSettled(
       imageUrls.map((url) => this.fileStorage.deleteFile(url)),
     );
+  }
+
+  /** Slug de creación: derivado del título o el explícito del cliente. */
+  private async resolveSlug(
+    requested: string | undefined,
+    title?: string,
+  ): Promise<string> {
+    if (requested === undefined) {
+      return resolveUniqueSlug(slugifyTitle(title), (slug) =>
+        this.noteRepository.slugExists(slug),
+      );
+    }
+
+    return this.resolveExplicitSlug(requested);
+  }
+
+  /** El slug explícito se normaliza y no puede pisar el de otra nota. */
+  private async resolveExplicitSlug(
+    requested: string,
+    note?: Note,
+  ): Promise<string> {
+    const slug = normalizeSlug(requested);
+    if (!slug) {
+      throw new BadRequestException('slug must contain letters or numbers');
+    }
+
+    if (await this.noteRepository.slugExists(slug, note?.getId())) {
+      throw new ConflictException('Ya existe una nota con ese slug');
+    }
+
+    return slug;
   }
 
   /** Títulos únicos por usuario (case-insensitive; vacío se permite). */

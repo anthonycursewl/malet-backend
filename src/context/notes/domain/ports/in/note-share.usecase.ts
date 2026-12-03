@@ -39,11 +39,13 @@ export interface ArticleLink {
   raw_title: string;
   alias: string | null;
   target_note_id: string;
+  target_slug: string | null;
   normalized_title: string;
 }
 
 export interface ArticleBacklink {
   id: string;
+  slug: string;
   title: string;
   updated_at: Date | null;
 }
@@ -51,6 +53,7 @@ export interface ArticleBacklink {
 /** Vista de artículo privado: enlaces solo a notas públicas y no borradas. */
 export interface PrivateNoteArticle {
   id: string;
+  slug: string;
   title: string;
   content: string;
   excerpt: string;
@@ -66,6 +69,7 @@ export interface PrivateNoteArticle {
 
 export interface SharedWithMeItem {
   id: string;
+  slug: string;
   title: string;
   excerpt: string;
   word_count: number;

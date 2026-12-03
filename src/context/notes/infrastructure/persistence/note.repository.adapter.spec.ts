@@ -88,6 +88,7 @@ describe('NoteRepositoryAdapter (notas públicas)', () => {
         raw_title: 'Receta',
         alias: null,
         target_note_id: 'note-public',
+        target_slug: null,
       },
     ]);
   });
@@ -121,5 +122,68 @@ describe('NoteRepositoryAdapter (notas públicas)', () => {
     expect(result).toHaveLength(1);
     expect(result[0].getId()).toBe('note-back');
     expect(result[0].isPublic()).toBe(true);
+  });
+
+  describe('reference resolution (UUID or slug)', () => {
+    const row = {
+      id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+      user_id: 'user-1',
+      title: 'Mi nota',
+      slug: 'mi-nota',
+      content: 'Hola',
+      pinned: false,
+      is_public: true,
+      show_author: true,
+      created_at: new Date('2026-01-01T00:00:00.000Z'),
+      updated_at: new Date('2026-01-02T00:00:00.000Z'),
+      deleted_at: null,
+      user: {
+        id: 'user-1',
+        name: 'Owner',
+        username: 'owner',
+        avatar_url: null,
+        verified: false,
+        verification_type: null,
+      },
+    };
+
+    it('findById queries by UUID when the ref is a UUID', async () => {
+      prisma.notes.findFirst.mockResolvedValue(row);
+
+      const note = await adapter.findById('user-1', row.id);
+
+      expect(prisma.notes.findFirst).toHaveBeenCalledWith({
+        where: { user_id: 'user-1', id: row.id },
+      });
+      expect(note?.getSlug()).toBe('mi-nota');
+    });
+
+    it('findById queries by slug when the ref is not a UUID', async () => {
+      prisma.notes.findFirst.mockResolvedValue(row);
+
+      await adapter.findById('user-1', 'Mi-Nota');
+
+      expect(prisma.notes.findFirst).toHaveBeenCalledWith({
+        where: { user_id: 'user-1', slug: 'mi-nota' },
+      });
+    });
+
+    it('findPublicById resolves a slug and keeps the UUID in the entity', async () => {
+      prisma.notes.findFirst.mockResolvedValue(row);
+
+      const result = await adapter.findPublicById('mi-nota');
+
+      expect(prisma.notes.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            slug: 'mi-nota',
+            is_public: true,
+            deleted_at: null,
+          },
+        }),
+      );
+      expect(result?.note.getId()).toBe(row.id);
+      expect(result?.note.getSlug()).toBe('mi-nota');
+    });
   });
 });

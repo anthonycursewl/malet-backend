@@ -54,37 +54,37 @@ export class NoteShareController {
     return { data };
   }
 
-  @Post(':id/shares')
+  @Post(':ref/shares')
   @Throttle({
     default: { limit: 30, ttl: 60_000 },
     long: { limit: 200, ttl: 3_600_000 },
   })
   async create(
     @CurrentUser() user: { userId: string },
-    @Param('id') id: string,
+    @Param('ref') ref: string,
     @Body() dto: CreateNoteShareDto,
   ) {
-    return this.noteShareUseCase.create(user.userId, id, dto);
+    return this.noteShareUseCase.create(user.userId, ref, dto);
   }
 
   /** Listado del dueño: sin token ni hash. */
-  @Get(':id/shares')
+  @Get(':ref/shares')
   async list(
     @CurrentUser() user: { userId: string },
-    @Param('id') id: string,
+    @Param('ref') ref: string,
   ) {
-    const data = await this.noteShareUseCase.list(user.userId, id);
+    const data = await this.noteShareUseCase.list(user.userId, ref);
     return { data };
   }
 
-  @Delete(':id/shares/:shareId')
+  @Delete(':ref/shares/:shareId')
   @HttpCode(200)
   async revoke(
     @CurrentUser() user: { userId: string },
-    @Param('id') id: string,
+    @Param('ref') ref: string,
     @Param('shareId') shareId: string,
   ) {
-    await this.noteShareUseCase.revoke(user.userId, id, shareId);
+    await this.noteShareUseCase.revoke(user.userId, ref, shareId);
     return { success: true };
   }
 }
