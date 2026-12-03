@@ -813,6 +813,8 @@ model notes {
   id         String    @id @db.VarChar(255)
   user_id    String    @db.VarChar(255)
   title      String    @db.VarChar(255)
+  /// Identificador legible, estable y único global para URLs human-readable.
+  slug       String    @unique @db.VarChar(80)
   content    String    @db.Text
   pinned     Boolean   @default(false)
   /// `true` expone la nota en la ruta pública de solo lectura.

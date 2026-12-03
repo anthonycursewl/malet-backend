@@ -18,7 +18,8 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "check:db": "ts-node prisma/scripts/check.db.ts"
+    "check:db": "ts-node prisma/scripts/check.db.ts",
+    "backfill:note-slugs": "ts-node prisma/scripts/backfill-note-slugs.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.940.0",
