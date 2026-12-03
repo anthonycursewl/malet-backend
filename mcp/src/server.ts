@@ -86,9 +86,12 @@ function registerNotesRead(
     {
       title: 'Get note',
       description:
-        'Get a note by id, including its full Markdown content, outgoing wiki links and backlinks.',
+        'Get a note by UUID or human-readable slug, including its full Markdown content, outgoing wiki links and backlinks.',
       inputSchema: {
-        id: z.string().min(1).describe('Note id.'),
+        id: z
+          .string()
+          .min(1)
+          .describe('Note UUID or slug (for example `mi-primera-nota`).'),
       },
       annotations: READ_ONLY,
     },
@@ -174,7 +177,7 @@ function registerNotesWrite(
       description:
         'Update title, Markdown content or visibility flags of an existing note. Omitted fields are left unchanged.',
       inputSchema: {
-        id: z.string().min(1),
+        id: z.string().min(1).describe('Note UUID or slug.'),
         title: z.string().max(255).optional(),
         content: z.string().max(100_000).optional(),
         pinned: z.boolean().optional(),
@@ -205,7 +208,7 @@ function registerNotesWrite(
       description:
         'Append a Markdown section to an existing note without replacing its current content. Great for journals and running logs.',
       inputSchema: {
-        id: z.string().min(1),
+        id: z.string().min(1).describe('Note UUID or slug.'),
         content: z.string().min(1).max(100_000).describe('Markdown to append.'),
         heading: z
           .string()
@@ -233,7 +236,7 @@ function registerNotesWrite(
       description:
         'Move a note to the trash (recoverable). Set `permanent` to true only when the user explicitly wants irreversible deletion.',
       inputSchema: {
-        id: z.string().min(1),
+        id: z.string().min(1).describe('Note UUID or slug.'),
         permanent: z.boolean().optional().default(false),
       },
       annotations: DESTRUCTIVE,
@@ -249,7 +252,7 @@ function registerNotesWrite(
       title: 'Restore note',
       description: 'Restore a note that was moved to the trash.',
       inputSchema: {
-        id: z.string().min(1),
+        id: z.string().min(1).describe('Note UUID or slug.'),
       },
       annotations: WRITE,
     },
