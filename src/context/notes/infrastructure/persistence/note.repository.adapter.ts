@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from 'src/prisma.service';
 import {
@@ -10,9 +11,29 @@ import {
   PublicNoteLink,
   PublicNoteResult,
 } from '../../domain/ports/out/note.repository';
-import { Note, NoteLinkPrimitives } from '../../domain/entities/note.entity';
+import {
+  Note,
+  NoteLinkPrimitives,
+  noteExcerpt,
+  noteWordCount,
+} from '../../domain/entities/note.entity';
 import { NoteGraph } from '../../domain/graph';
 import { isUuid } from '../../domain/note-slug';
+
+interface NoteSummaryRow {
+  id: string;
+  user_id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  word_count: number;
+  pinned: boolean;
+  is_public: boolean;
+  show_author: boolean;
+  created_at: Date;
+  updated_at: Date;
+  deleted_at: Date | null;
+}
 
 @Injectable()
 export class NoteRepositoryAdapter implements NoteRepository {
@@ -37,6 +58,8 @@ export class NoteRepositoryAdapter implements NoteRepository {
       created_at: row.created_at,
       updated_at: row.updated_at,
       deleted_at: row.deleted_at ?? null,
+      excerpt: row.excerpt ?? undefined,
+      word_count: row.word_count ?? undefined,
     });
   }
 
@@ -49,6 +72,8 @@ export class NoteRepositoryAdapter implements NoteRepository {
         user_id: data.user_id,
         title: data.title,
         content: data.content,
+        excerpt: noteExcerpt(data.content),
+        word_count: noteWordCount(data.content),
         slug: data.slug,
         pinned: data.pinned,
         is_public: data.is_public,
@@ -174,29 +199,45 @@ export class NoteRepositoryAdapter implements NoteRepository {
   }
 
   async findMany(options: ListNotesOptions): Promise<Note[]> {
-    const { user_id, take, cursor, search } = options;
+    const { user_id, take = 20, cursor, search } = options;
 
-    const results = await this.prisma.notes.findMany({
-      where: {
-        user_id,
-        deleted_at: null,
-        ...(search && {
-          OR: [
-            { title: { contains: search, mode: 'insensitive' as const } },
-            { content: { contains: search, mode: 'insensitive' as const } },
-          ],
-        }),
-      },
-      take: take ?? 20,
-      ...(cursor && {
-        skip: 1,
-        cursor: { id: cursor },
-      }),
-      // Fijadas primero; luego las editadas más recientemente. `id` desempata.
-      orderBy: [{ pinned: 'desc' }, { updated_at: 'desc' }, { id: 'desc' }],
-    });
+    // El cursor es el UUID del último elemento de la página anterior. Se
+    // resuelve a su tupla (pinned, updated_at, id) para hacer keyset real.
+    const cursorRow =
+      cursor && isUuid(cursor)
+        ? await this.prisma.notes.findFirst({
+            where: { id: cursor, user_id, deleted_at: null },
+            select: { pinned: true, updated_at: true, id: true },
+          })
+        : null;
 
-    return results.map((result) => this.toEntity(result));
+    // Trigram sobre título+contenido + full-text en español. Los índices GIN
+    // se crean en la migración; así se conserva la semántica de "contiene".
+    const searchClause = search
+      ? Prisma.sql`AND (
+          (coalesce(title, '') || ' ' || coalesce(content, '')) ILIKE ${`%${search}%`}
+          OR to_tsvector('spanish', coalesce(title, '') || ' ' || coalesce(content, ''))
+             @@ websearch_to_tsquery('spanish', ${search})
+        )`
+      : Prisma.empty;
+
+    const keysetClause = cursorRow
+      ? Prisma.sql`AND (pinned, updated_at, id) < (${cursorRow.pinned}, ${cursorRow.updated_at}, ${cursorRow.id}::uuid)`
+      : Prisma.empty;
+
+    // Proyección de resumen: nunca se lee `content` para listar.
+    const rows = await this.prisma.$queryRaw<NoteSummaryRow[]>(Prisma.sql`
+      SELECT id, user_id, title, slug, excerpt, word_count, pinned, is_public,
+             show_author, created_at, updated_at, deleted_at
+      FROM notes
+      WHERE user_id = ${user_id} AND deleted_at IS NULL
+      ${searchClause}
+      ${keysetClause}
+      ORDER BY pinned DESC, updated_at DESC, id DESC
+      LIMIT ${take}
+    `);
+
+    return rows.map((row) => this.toEntity({ ...row, content: '' }));
   }
 
   async update(note: Note): Promise<Note> {
@@ -207,6 +248,8 @@ export class NoteRepositoryAdapter implements NoteRepository {
       data: {
         title: data.title,
         content: data.content,
+        excerpt: noteExcerpt(data.content),
+        word_count: noteWordCount(data.content),
         slug: data.slug,
         pinned: data.pinned,
         is_public: data.is_public,

@@ -810,12 +810,16 @@ model gym_body_metrics {
 
 /// Notas personales en Markdown (estilo Notion). Cada usuario solo ve las suyas.
 model notes {
-  id         String    @id @db.VarChar(255)
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   user_id    String    @db.VarChar(255)
   title      String    @db.VarChar(255)
   /// Identificador legible, estable y único global para URLs human-readable.
   slug       String    @unique @db.VarChar(80)
   content    String    @db.Text
+  /// Extracto plano persistido para listados sin leer `content`.
+  excerpt    String    @default("") @db.VarChar(500)
+  /// Conteo de palabras persistido para listados sin leer `content`.
+  word_count Int       @default(0)
   pinned     Boolean   @default(false)
   /// `true` expone la nota en la ruta pública de solo lectura.
   is_public  Boolean   @default(false)
@@ -836,7 +840,6 @@ model notes {
   private_shares note_private_shares[]
 
   @@index([user_id, pinned, updated_at])
-  @@index([deleted_at])
 }
 
 /// Enlaces privados con expiración y comparticiones directas con usuarios.
@@ -844,7 +847,7 @@ model notes {
 /// entrega una única vez al crearlo.
 model note_private_shares {
   id                  String    @id @db.VarChar(255)
-  note_id             String    @db.VarChar(255)
+  note_id             String    @db.Uuid
   /// Dueño que creó la compartición.
   created_by          String    @db.VarChar(255)
   /// `link` (token) | `user` (usuario concreto).
@@ -873,9 +876,9 @@ model note_private_shares {
 model note_links {
   id             String   @id @db.VarChar(255)
   user_id        String   @db.VarChar(255)
-  source_note_id String   @db.VarChar(255)
+  source_note_id String   @db.Uuid
   /// Null = enlace pendiente (la nota destino aún no existe).
-  target_note_id String?  @db.VarChar(255)
+  target_note_id String?  @db.Uuid
   /// Título tal como se escribió dentro de `[[...]]`.
   raw_title      String   @db.VarChar(255)
   /// Texto visible opcional: `[[Título|alias]]`.
@@ -894,7 +897,7 @@ model note_links {
 /// Vista de una nota pública (analítica agregada; sin JWT).
 model note_views {
   id              String   @id @db.VarChar(255)
-  note_id         String   @db.VarChar(255)
+  note_id         String   @db.Uuid
   /// Identificador anónimo persistido por el cliente (localStorage).
   visitor_id      String?  @db.VarChar(128)
   /// Identificador de la sesión de navegación.
@@ -953,7 +956,7 @@ model note_views {
 model note_events {
   id          String   @id @db.VarChar(255)
   view_id     String   @db.VarChar(255)
-  note_id     String   @db.VarChar(255)
+  note_id     String   @db.Uuid
   /// click | copy | link | share | scroll
   type        String   @db.VarChar(16)
   target      String?  @db.VarChar(512)

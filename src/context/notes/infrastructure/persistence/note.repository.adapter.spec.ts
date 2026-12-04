@@ -8,6 +8,7 @@ describe('NoteRepositoryAdapter (notas públicas)', () => {
     prisma = {
       note_links: { findMany: jest.fn() },
       notes: { findMany: jest.fn(), findFirst: jest.fn() },
+      $queryRaw: jest.fn(),
     };
     adapter = new NoteRepositoryAdapter(prisma);
   });
@@ -122,6 +123,78 @@ describe('NoteRepositoryAdapter (notas públicas)', () => {
     expect(result).toHaveLength(1);
     expect(result[0].getId()).toBe('note-back');
     expect(result[0].isPublic()).toBe(true);
+  });
+
+  describe('listado optimizado (resumen + keyset + búsqueda)', () => {
+    const summaryRow = {
+      id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+      user_id: 'user-1',
+      title: 'Mi nota',
+      slug: 'mi-nota',
+      excerpt: 'Extracto persistido',
+      word_count: 12,
+      pinned: true,
+      is_public: false,
+      show_author: true,
+      created_at: new Date('2026-01-01T00:00:00.000Z'),
+      updated_at: new Date('2026-01-02T00:00:00.000Z'),
+      deleted_at: null,
+    };
+
+    it('usa el resumen persistido y no lee content', async () => {
+      prisma.$queryRaw.mockResolvedValue([summaryRow]);
+
+      const notes = await adapter.findMany({ user_id: 'user-1' });
+
+      const sql = prisma.$queryRaw.mock.calls[0][0];
+      expect(sql.strings.join(' ')).not.toContain('content');
+      expect(notes[0].getContent()).toBe('');
+      expect(notes[0].toSummary()).toMatchObject({
+        id: summaryRow.id,
+        slug: 'mi-nota',
+        excerpt: 'Extracto persistido',
+        word_count: 12,
+      });
+    });
+
+    it('añade trigram + full-text cuando hay búsqueda', async () => {
+      prisma.$queryRaw.mockResolvedValue([]);
+
+      await adapter.findMany({ user_id: 'user-1', search: 'rust' });
+
+      const sql = prisma.$queryRaw.mock.calls[0][0];
+      expect(sql.strings.join(' ')).toContain('websearch_to_tsquery');
+      expect(sql.values).toContain('%rust%');
+      expect(sql.values).toContain('rust');
+    });
+
+    it('resuelve el cursor a su tupla para keyset real', async () => {
+      const cursor = summaryRow.id;
+      prisma.notes.findFirst.mockResolvedValue({
+        id: cursor,
+        pinned: true,
+        updated_at: summaryRow.updated_at,
+      });
+      prisma.$queryRaw.mockResolvedValue([]);
+
+      await adapter.findMany({ user_id: 'user-1', cursor });
+
+      expect(prisma.notes.findFirst).toHaveBeenCalledWith({
+        where: { id: cursor, user_id: 'user-1', deleted_at: null },
+        select: { pinned: true, updated_at: true, id: true },
+      });
+      expect(prisma.$queryRaw.mock.calls[0][0].strings.join(' ')).toContain(
+        '(pinned, updated_at, id) <',
+      );
+    });
+
+    it('ignora un cursor que no es UUID', async () => {
+      prisma.$queryRaw.mockResolvedValue([]);
+
+      await adapter.findMany({ user_id: 'user-1', cursor: 'no-es-uuid' });
+
+      expect(prisma.notes.findFirst).not.toHaveBeenCalled();
+    });
   });
 
   describe('reference resolution (UUID or slug)', () => {

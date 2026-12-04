@@ -1,5 +1,5 @@
-import { randomUUID } from 'crypto';
 import { MAX_NOTE_TITLE_LENGTH, NOTE_EXCERPT_LENGTH } from '../constants';
+import { uuidv7 } from '../uuid-v7';
 import { normalizeSlug, slugifyTitle } from '../note-slug';
 
 export interface NotePrimitives {
@@ -15,6 +15,10 @@ export interface NotePrimitives {
   created_at: Date;
   updated_at: Date;
   deleted_at?: Date | null;
+  /** Extracto persistido; si falta se calcula desde `content`. */
+  excerpt?: string;
+  /** Conteo de palabras persistido; si falta se calcula desde `content`. */
+  word_count?: number;
 }
 
 /** Lightweight shape for the list (no full content). */
@@ -116,6 +120,9 @@ export class Note {
   private readonly created_at: Date;
   private readonly updated_at: Date;
   private readonly deleted_at: Date | null;
+  /** Persistidos para que el listado no tenga que leer `content`. */
+  private readonly excerpt?: string;
+  private readonly word_count?: number;
 
   constructor(
     id: string,
@@ -129,6 +136,8 @@ export class Note {
     updated_at: Date,
     deleted_at: Date | null,
     slug: string,
+    excerpt?: string,
+    word_count?: number,
   ) {
     this.id = id;
     this.user_id = user_id;
@@ -141,6 +150,8 @@ export class Note {
     this.created_at = created_at;
     this.updated_at = updated_at;
     this.deleted_at = deleted_at;
+    this.excerpt = excerpt;
+    this.word_count = word_count;
   }
 
   static create(data: NoteCreateInput): Note {
@@ -148,7 +159,7 @@ export class Note {
     const title = normalizeTitle(data.title);
 
     return new Note(
-      randomUUID(),
+      uuidv7(),
       data.user_id,
       title,
       data.content ?? '',
@@ -175,6 +186,8 @@ export class Note {
       primitives.updated_at,
       primitives.deleted_at ?? null,
       primitives.slug,
+      primitives.excerpt,
+      primitives.word_count,
     );
   }
 
@@ -200,8 +213,8 @@ export class Note {
       id: this.id,
       slug: this.slug,
       title: this.title,
-      excerpt: noteExcerpt(this.content),
-      word_count: noteWordCount(this.content),
+      excerpt: this.excerpt ?? noteExcerpt(this.content),
+      word_count: this.word_count ?? noteWordCount(this.content),
       pinned: this.pinned,
       is_public: this.is_public,
       show_author: this.show_author,
