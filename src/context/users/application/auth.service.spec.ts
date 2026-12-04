@@ -59,13 +59,35 @@ describe('AuthUseCase', () => {
     );
   });
 
-  it('turns a deleted user into 401 instead of a null dereference', async () => {
+  it('turns a missing user into 401 instead of a null dereference', async () => {
     authService.validate.mockResolvedValue({
       sub: 'deleted-user',
       email: 'deleted@example.com',
       name: 'Deleted',
     });
     userRepository.findByEmail.mockResolvedValue(null);
+
+    await expect(useCase.validate('old-token')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+  });
+
+  it('rejects a user whose account has been deleted', async () => {
+    const deletedUser = User.fromPrimitives({
+      id: 'deleted-user',
+      name: 'Cuenta eliminada',
+      username: 'deleted_user',
+      email: 'deleted+abc@malet.invalid',
+      created_at: new Date(),
+      verified: false,
+      deleted_at: new Date(),
+    });
+    authService.validate.mockResolvedValue({
+      sub: deletedUser.getId(),
+      email: deletedUser.getEmail(),
+      name: deletedUser.getName(),
+    });
+    userRepository.findByEmail.mockResolvedValue(deletedUser);
 
     await expect(useCase.validate('old-token')).rejects.toBeInstanceOf(
       UnauthorizedException,

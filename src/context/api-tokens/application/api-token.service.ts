@@ -133,10 +133,11 @@ export class ApiTokenService {
         expires_at: true,
         last_used_at: true,
         revoked_at: true,
+        user: { select: { deleted_at: true } },
       },
     });
 
-    if (!row || row.revoked_at) return null;
+    if (!row || row.revoked_at || row.user?.deleted_at) return null;
     if (row.expires_at && row.expires_at.getTime() <= Date.now()) return null;
 
     void this.touchLastUsed(row.id, row.last_used_at);
@@ -151,8 +152,8 @@ export class ApiTokenService {
   }
 
   async getProfile(userId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deleted_at: null },
       select: {
         id: true,
         name: true,

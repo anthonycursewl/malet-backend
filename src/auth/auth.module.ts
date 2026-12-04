@@ -6,9 +6,11 @@ import { AuthService } from '../shared/infrastructure/services/auth.service';
 import { JwtStrategy } from './jwt.strategy';
 import { SourceGuard } from './guards/source.guard';
 import { ApiKeyGuard } from './guards/api-key.guard';
+import { PrismaModule } from 'src/prisma.module';
 
 @Module({
   imports: [
+    PrismaModule,
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],

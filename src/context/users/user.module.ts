@@ -27,6 +27,9 @@ import { LOGIN_GOOGLE_USER_USECASE } from './domain/ports/in/login-google-user.u
 import { LoginWithGoogleService } from './application/login-with-google.service';
 import { GOOGLE_AUTH_SERVICE } from './domain/ports/out/auth.service';
 import { GoogleAuthService } from './infrastructure/services/google-auth.provider';
+import { DELETE_USER_ACCOUNT_USECASE } from './domain/ports/in/delete-user-account.usecase';
+import { DeleteUserAccountService } from './application/delete-user-account.service';
+import { AccountController } from './infrastructure/adapters/controllers/account.controller';
 
 @Module({
   imports: [PrismaModule, AuthModule, FileStorageModule],
@@ -55,6 +58,10 @@ import { GoogleAuthService } from './infrastructure/services/google-auth.provide
     {
       provide: GOOGLE_AUTH_SERVICE,
       useClass: GoogleAuthService,
+    },
+    {
+      provide: DELETE_USER_ACCOUNT_USECASE,
+      useClass: DeleteUserAccountService,
     },
 
     // Casos de uso de verificación de email
@@ -85,6 +92,7 @@ import { GoogleAuthService } from './infrastructure/services/google-auth.provide
     AuthController,
     UserProfileController,
     EmailVerificationController,
+    AccountController,
   ],
   exports: [USER_REPOSITORY_PORT],
 })

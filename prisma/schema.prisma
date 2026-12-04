@@ -23,6 +23,12 @@ model user {
   email_verified       Boolean   @default(false)
   email_verified_at    DateTime? @db.Timestamptz(6)
 
+  /// Borrado lógico de la cuenta. `deleted_at` invalida la sesión y la hace
+  /// invisible para login/búsquedas; `deletion_requested_at` audita cuándo se
+  /// pidió. La PII se anonimiza en la misma transacción.
+  deleted_at            DateTime? @db.Timestamptz(6)
+  deletion_requested_at DateTime? @db.Timestamptz(6)
+
   verification_type         verification_type?         @relation(fields: [verification_type_id], references: [id], onDelete: Cascade, map: "verification_type_id")
   accounts                  accounts[]
   email_verification_tokens email_verification_token[]
@@ -44,6 +50,8 @@ model user {
   note_private_shares_created  note_private_shares[] @relation("note_private_share_creator")
   note_private_shares_received note_private_shares[] @relation("note_private_share_recipient")
   api_tokens                api_tokens[]
+
+  @@index([deleted_at])
 }
 
 /// Tokens de acceso para la API pública y servidores MCP. Solo se guarda el

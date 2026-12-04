@@ -13,8 +13,10 @@ export class TaskitiLoginService {
   ) {}
 
   async execute(email: string, password: string) {
-    const record = await this.prisma.user.findUnique({ where: { email } });
-    if (!record) {
+    const record = await this.prisma.user.findFirst({
+      where: { email, deleted_at: null },
+    });
+    if (!record || !record.password) {
       throw new UnauthorizedException('Invalid credentials');
     }
 

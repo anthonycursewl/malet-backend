@@ -13,7 +13,9 @@ export class TaskitiRegisterService {
   ) {}
 
   async execute(name: string, email: string, password: string) {
-    const existing = await this.prisma.user.findUnique({ where: { email } });
+    const existing = await this.prisma.user.findFirst({
+      where: { email, deleted_at: null },
+    });
     if (existing) {
       throw new ConflictException('Email already registered');
     }

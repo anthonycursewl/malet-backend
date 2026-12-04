@@ -24,6 +24,8 @@ export interface UserPrimitives {
   verification_type?: VerificationTypePrimitive | null;
   email_verified?: boolean;
   email_verified_at?: Date | null;
+  deleted_at?: Date | null;
+  deletion_requested_at?: Date | null;
 }
 
 export class User {
@@ -42,6 +44,8 @@ export class User {
   private readonly verification_type?: VerificationTypePrimitive | null;
   private readonly email_verified: boolean;
   private readonly email_verified_at?: Date | null;
+  private readonly deleted_at?: Date | null;
+  private readonly deletion_requested_at?: Date | null;
 
   constructor(params: {
     id: string;
@@ -59,6 +63,8 @@ export class User {
     verification_type?: VerificationTypePrimitive | null;
     email_verified?: boolean;
     email_verified_at?: Date | null;
+    deleted_at?: Date | null;
+    deletion_requested_at?: Date | null;
   }) {
     this.id = params.id;
     this.name = params.name;
@@ -75,6 +81,8 @@ export class User {
     this.verification_type = params.verification_type;
     this.email_verified = params.email_verified ?? false;
     this.email_verified_at = params.email_verified_at;
+    this.deleted_at = params.deleted_at ?? null;
+    this.deletion_requested_at = params.deletion_requested_at ?? null;
   }
 
   static async create(
@@ -148,6 +156,8 @@ export class User {
       verification_type: this.verification_type,
       email_verified: this.email_verified,
       email_verified_at: this.email_verified_at,
+      deleted_at: this.deleted_at,
+      deletion_requested_at: this.deletion_requested_at,
     };
   }
 
@@ -237,6 +247,19 @@ export class User {
    */
   getEmailVerifiedAt(): Date | null | undefined {
     return this.email_verified_at;
+  }
+
+  /** La cuenta fue eliminada (borrado lógico) y no puede autenticarse. */
+  isDeleted(): boolean {
+    return this.deleted_at != null;
+  }
+
+  getDeletedAt(): Date | null | undefined {
+    return this.deleted_at;
+  }
+
+  getDeletionRequestedAt(): Date | null | undefined {
+    return this.deletion_requested_at;
   }
 
   async comparePassword(plainPassword: string): Promise<boolean> {

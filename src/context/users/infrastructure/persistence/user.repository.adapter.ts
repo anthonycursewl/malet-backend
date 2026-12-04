@@ -50,6 +50,7 @@ export class UserRepositoryAdapter implements UserRepository {
     const user = await this.prisma.user.findFirst({
       where: {
         email,
+        deleted_at: null,
       },
       select: {
         id: true,
@@ -94,6 +95,7 @@ export class UserRepositoryAdapter implements UserRepository {
     const user = await this.prisma.user.findFirst({
       where: {
         email,
+        deleted_at: null,
       },
       select: {
         id: true,
@@ -129,9 +131,10 @@ export class UserRepositoryAdapter implements UserRepository {
   }
 
   async findById(id: string): Promise<User | null> {
-    const user = await this.prisma.user.findUnique({
+    const user = await this.prisma.user.findFirst({
       where: {
         id,
+        deleted_at: null,
       },
       select: {
         id: true,
@@ -238,6 +241,7 @@ export class UserRepositoryAdapter implements UserRepository {
     const user = await this.prisma.user.findFirst({
       where: {
         username: { equals: username, mode: 'insensitive' as const },
+        deleted_at: null,
       },
       select: select,
     });

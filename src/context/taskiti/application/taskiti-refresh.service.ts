@@ -32,10 +32,10 @@ export class TaskitiRefreshService {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
 
-    const record = await this.prisma.user.findUnique({
-      where: { id: matchedUserId },
+    const record = await this.prisma.user.findFirst({
+      where: { id: matchedUserId, deleted_at: null },
     });
-    if (!record) {
+    if (!record || !record.password) {
       throw new UnauthorizedException('User not found');
     }
 

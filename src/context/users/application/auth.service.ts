@@ -29,7 +29,7 @@ export class AuthUseCase {
     }
 
     const user = await this.userRepository.findByEmail(payload.email);
-    if (!user) {
+    if (!user || user.isDeleted()) {
       // El usuario pudo eliminarse después de emitir el token.
       throw new UnauthorizedException('Usuario no encontrado.');
     }

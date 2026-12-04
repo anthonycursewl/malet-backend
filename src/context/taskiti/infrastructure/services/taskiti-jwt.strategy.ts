@@ -2,13 +2,17 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
+import { PrismaService } from 'src/prisma.service';
 
 @Injectable()
 export class TaskitiJwtStrategy extends PassportStrategy(
   Strategy,
   'taskiti-jwt',
 ) {
-  constructor(configService: ConfigService) {
+  constructor(
+    configService: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
@@ -17,9 +21,19 @@ export class TaskitiJwtStrategy extends PassportStrategy(
   }
 
   async validate(payload: any) {
-    if (payload.source !== 'taskiti') {
+    if (payload.source !== 'taskiti' || !payload.sub) {
       throw new UnauthorizedException('Invalid token source');
     }
-    return { userId: payload.sub, email: payload.email, name: payload.name };
+
+    const user = await this.prisma.user.findFirst({
+      where: { id: payload.sub, deleted_at: null },
+      select: { id: true, email: true, name: true },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    return { userId: user.id, email: user.email, name: user.name };
   }
 }
