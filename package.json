@@ -20,7 +20,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "check:db": "ts-node prisma/scripts/check.db.ts",
     "backfill:note-slugs": "ts-node prisma/scripts/backfill-note-slugs.ts",
-    "backfill:note-summaries": "ts-node prisma/scripts/backfill-note-summaries.ts"
+    "backfill:note-summaries": "ts-node prisma/scripts/backfill-note-summaries.ts",
+    "analyze:scale": "ts-node prisma/scripts/analyze-note-scale.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.940.0",
