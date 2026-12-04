@@ -39,6 +39,8 @@ export interface NoteImageResult {
 
 export interface NotesUseCase {
   list(filters: ListNotesFilters): Promise<Note[]>;
+  /** Papelera: solo notas con `deleted_at` dentro del usuario. */
+  listTrash(filters: ListNotesFilters): Promise<Note[]>;
   getById(
     user_id: string,
     id: string,

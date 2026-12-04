@@ -87,6 +87,16 @@ export class NotesService implements NotesUseCase {
     });
   }
 
+  /** Papelera: misma proyección/keyset que el feed, solo `deleted_at`. */
+  async listTrash(filters: ListNotesFilters): Promise<Note[]> {
+    return this.noteRepository.findMany({
+      user_id: filters.user_id,
+      take: filters.take,
+      cursor: filters.cursor,
+      only_deleted: true,
+    });
+  }
+
   async getById(
     user_id: string,
     id: string,

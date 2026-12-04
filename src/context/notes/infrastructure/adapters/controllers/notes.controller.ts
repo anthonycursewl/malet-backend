@@ -32,6 +32,7 @@ import { CreateNoteDto } from '../../../application/dtos/create-note.dto';
 import { UpdateNoteDto } from '../../../application/dtos/update-note.dto';
 import { NotesQueryDto } from '../dtos/notes-query.dto';
 import { LinkTargetsQueryDto } from '../dtos/link-targets-query.dto';
+import { TrashQueryDto } from '../dtos/trash-query.dto';
 
 /**
  * Imagen de una nota: **una** por petición, máximo 5 MB. El servidor la
@@ -136,6 +137,32 @@ export class NotesController {
       query.exclude_id,
     );
     return { data: targets };
+  }
+
+  /**
+   * Papelera: notas eliminadas del usuario, con la misma proyección liviana
+   * y paginación keyset que `GET /notes`. Debe declararse antes de `:ref`.
+   */
+  @Get('trash')
+  @AllowScopes('notes:read')
+  async trash(
+    @CurrentUser() user: { userId: string },
+    @Query() query: TrashQueryDto,
+  ) {
+    const take = query.take ?? DEFAULT_NOTES_TAKE;
+    const results = await this.notesUseCase.listTrash({
+      user_id: user.userId,
+      take,
+      cursor: query.cursor,
+    });
+
+    const nextCursor =
+      results.length === take ? results[results.length - 1].getId() : null;
+
+    return {
+      data: results.map((note) => note.toSummary()),
+      nextCursor,
+    };
   }
 
   @Get(':ref')

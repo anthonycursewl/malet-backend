@@ -206,6 +206,23 @@ describe('NotesService', () => {
     });
   });
 
+  it('listTrash pide solo notas eliminadas y conserva take/cursor', async () => {
+    repository.findMany.mockResolvedValue([]);
+
+    await service.listTrash({
+      user_id: 'user-1',
+      take: 10,
+      cursor: 'note-1',
+    });
+
+    expect(repository.findMany).toHaveBeenCalledWith({
+      user_id: 'user-1',
+      take: 10,
+      cursor: 'note-1',
+      only_deleted: true,
+    });
+  });
+
   it('throws NotFound when the note does not belong to the user', async () => {
     repository.findById.mockResolvedValue(null);
 

@@ -199,14 +199,19 @@ export class NoteRepositoryAdapter implements NoteRepository {
   }
 
   async findMany(options: ListNotesOptions): Promise<Note[]> {
-    const { user_id, take = 20, cursor, search } = options;
+    const { user_id, take = 20, cursor, search, only_deleted } = options;
+    const onlyDeleted = only_deleted === true;
 
     // El cursor es el UUID del último elemento de la página anterior. Se
     // resuelve a su tupla (pinned, updated_at, id) para hacer keyset real.
     const cursorRow =
       cursor && isUuid(cursor)
         ? await this.prisma.notes.findFirst({
-            where: { id: cursor, user_id, deleted_at: null },
+            where: {
+              id: cursor,
+              user_id,
+              deleted_at: onlyDeleted ? { not: null } : null,
+            },
             select: { pinned: true, updated_at: true, id: true },
           })
         : null;
@@ -226,11 +231,15 @@ export class NoteRepositoryAdapter implements NoteRepository {
       : Prisma.empty;
 
     // Proyección de resumen: nunca se lee `content` para listar.
+    const deletedFilter = onlyDeleted
+      ? Prisma.sql`deleted_at IS NOT NULL`
+      : Prisma.sql`deleted_at IS NULL`;
+
     const rows = await this.prisma.$queryRaw<NoteSummaryRow[]>(Prisma.sql`
       SELECT id, user_id, title, slug, excerpt, word_count, pinned, is_public,
              show_author, created_at, updated_at, deleted_at
       FROM notes
-      WHERE user_id = ${user_id} AND deleted_at IS NULL
+      WHERE user_id = ${user_id} AND ${deletedFilter}
       ${searchClause}
       ${keysetClause}
       ORDER BY pinned DESC, updated_at DESC, id DESC

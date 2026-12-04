@@ -195,6 +195,61 @@ describe('NoteRepositoryAdapter (notas públicas)', () => {
 
       expect(prisma.notes.findFirst).not.toHaveBeenCalled();
     });
+
+    it('la papelera lista solo notas eliminadas del usuario, sin content', async () => {
+      prisma.$queryRaw.mockResolvedValue([summaryRow]);
+
+      const notes = await adapter.findMany({
+        user_id: 'user-1',
+        only_deleted: true,
+      });
+
+      const sql = prisma.$queryRaw.mock.calls[0][0];
+      expect(sql.strings.join(' ')).toContain('deleted_at IS NOT NULL');
+      expect(sql.strings.join(' ')).not.toContain('deleted_at IS NULL');
+      expect(sql.strings.join(' ')).not.toContain('content');
+      expect(sql.values).toContain('user-1');
+      expect(notes[0].getContent()).toBe('');
+    });
+
+    it('el feed normal no mezcla notas eliminadas', async () => {
+      prisma.$queryRaw.mockResolvedValue([]);
+
+      await adapter.findMany({ user_id: 'user-1' });
+
+      const sql = prisma.$queryRaw.mock.calls[0][0];
+      expect(sql.strings.join(' ')).toContain('deleted_at IS NULL');
+      expect(sql.strings.join(' ')).not.toContain('deleted_at IS NOT NULL');
+    });
+
+    it('pagina la papelera con cursor keyset y límite', async () => {
+      const cursor = summaryRow.id;
+      prisma.notes.findFirst.mockResolvedValue({
+        id: cursor,
+        pinned: false,
+        updated_at: summaryRow.updated_at,
+      });
+      prisma.$queryRaw.mockResolvedValue([]);
+
+      await adapter.findMany({
+        user_id: 'user-1',
+        only_deleted: true,
+        cursor,
+        take: 5,
+      });
+
+      expect(prisma.notes.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: cursor,
+          user_id: 'user-1',
+          deleted_at: { not: null },
+        },
+        select: { pinned: true, updated_at: true, id: true },
+      });
+      const sql = prisma.$queryRaw.mock.calls[0][0];
+      expect(sql.strings.join(' ')).toContain('(pinned, updated_at, id) <');
+      expect(sql.values).toContain(5);
+    });
   });
 
   describe('reference resolution (UUID or slug)', () => {

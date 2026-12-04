@@ -8,6 +8,8 @@ export interface ListNotesOptions {
   take?: number;
   cursor?: string;
   search?: string;
+  /** `true` lista solo la papelera (`deleted_at IS NOT NULL`). */
+  only_deleted?: boolean;
 }
 
 export interface NoteLinkInput {
