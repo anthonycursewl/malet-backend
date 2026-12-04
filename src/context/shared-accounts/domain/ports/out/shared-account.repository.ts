@@ -11,6 +11,8 @@ export interface GetSharedAccountsOptions {
   /** Búsqueda por nombre, ID de cuenta, teléfono, email o identificación. */
   search?: string;
   user_id: string;
+  /** `true` lista únicamente la papelera; por defecto solo las activas. */
+  onlyDeleted?: boolean;
 }
 
 export interface FindSharedAccountOptions {

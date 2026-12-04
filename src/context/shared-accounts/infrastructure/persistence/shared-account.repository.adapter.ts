@@ -47,7 +47,7 @@ export class SharedAccountRepositoryAdapter implements SharedAccountRepository {
   async getSharedAccounts(
     options: GetSharedAccountsOptions,
   ): Promise<SharedAccount[]> {
-    const { take, cursor, user_id, account_id, search } = options;
+    const { take, cursor, user_id, account_id, search, onlyDeleted } = options;
     const term = search?.trim();
 
     const queryOptions: any = {
@@ -74,7 +74,8 @@ export class SharedAccountRepositoryAdapter implements SharedAccountRepository {
               ],
             }
           : {}),
-        deleted_at: null,
+        // Papelera: solo eliminadas. Listado normal: solo activas.
+        deleted_at: onlyDeleted ? { not: null } : null,
       },
       take,
       ...(cursor && {

@@ -97,6 +97,7 @@ export class SharedAccountsController {
     @Query('search') search?: string,
     @Query('take') takeQuery?: string,
     @Query('cursor') cursor?: string,
+    @Query('status') status?: string,
   ) {
     const take = takeQuery ? Number(takeQuery) : 10;
 
@@ -107,6 +108,9 @@ export class SharedAccountsController {
         cursor,
         account_id: account_id?.trim() || undefined,
         search: search?.trim() || undefined,
+        // `status=deleted` alimenta la papelera de la app móvil. Cualquier otro
+        // valor (o su ausencia) mantiene el listado normal de activas.
+        onlyDeleted: status === 'deleted',
       });
 
     const nextCursor =
