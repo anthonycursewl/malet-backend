@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Header,
   Inject,
   Param,
   Query,
@@ -24,6 +25,9 @@ export class NoteAnalyticsController {
   ) {}
 
   @Get(':id/analytics')
+  // Datos del dueño: solo caché privada del navegador y muy corta.
+  @Header('Cache-Control', 'private, max-age=30, stale-while-revalidate=60')
+  @Header('Vary', 'Authorization')
   async get(
     @CurrentUser() user: { userId: string },
     @Param('id') id: string,

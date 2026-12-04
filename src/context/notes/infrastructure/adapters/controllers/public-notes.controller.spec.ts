@@ -26,6 +26,40 @@ describe('PublicNotesController', () => {
       deleted_at: null,
     });
 
+  const makeRes = () => {
+    const res: any = {
+      headers: {} as Record<string, string>,
+      statusCode: 200,
+      body: undefined as unknown,
+      setHeader: jest.fn((key: string, value: string) => {
+        res.headers[key] = value;
+        return res;
+      }),
+      append: jest.fn((key: string, value: string) => {
+        res.headers[key] = res.headers[key]
+          ? `${res.headers[key]}, ${value}`
+          : value;
+        return res;
+      }),
+      status: jest.fn((code: number) => {
+        res.statusCode = code;
+        return res;
+      }),
+      json: jest.fn((body: unknown) => {
+        res.body = body;
+        return res;
+      }),
+      end: jest.fn(() => res),
+    };
+    return res;
+  };
+
+  const callGet = async (ref: string, headers: Record<string, string> = {}) => {
+    const res = makeRes();
+    await controller.get(ref, { headers } as any, res);
+    return { result: res.body as any, res };
+  };
+
   beforeEach(async () => {
     useCase = {
       getPublicById: jest.fn(),
@@ -73,7 +107,7 @@ describe('PublicNotesController', () => {
       ],
     });
 
-    const result = await controller.get('note-1');
+    const { result } = await callGet('note-1');
 
     expect(result).toEqual(
       expect.objectContaining({
@@ -124,7 +158,7 @@ describe('PublicNotesController', () => {
       backlinks: [],
     });
 
-    const result = await controller.get('mi-articulo');
+    const { result } = await callGet('mi-articulo');
 
     expect(useCase.getPublicById).toHaveBeenCalledWith('mi-articulo');
     expect(result.slug).toBe('mi-articulo');
@@ -139,7 +173,7 @@ describe('PublicNotesController', () => {
       backlinks: [],
     });
 
-    const result = await controller.get('note-1');
+    const { result } = await callGet('note-1');
 
     expect(result.show_author).toBe(false);
     expect(result.author).toBeNull();
@@ -162,7 +196,7 @@ describe('PublicNotesController', () => {
       backlinks: [],
     });
 
-    const result = await controller.get('note-1');
+    const { result } = await callGet('note-1');
 
     expect(result.links).toEqual([]);
     expect(result.linkMap).toEqual({});
@@ -174,8 +208,47 @@ describe('PublicNotesController', () => {
       new NotFoundException('Note not found'),
     );
 
-    await expect(controller.get('private')).rejects.toBeInstanceOf(
-      NotFoundException,
+    await expect(callGet('private')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('sets a revalidating ETag and answers 304 when it matches', async () => {
+    useCase.getPublicById.mockResolvedValue({
+      note: makePublicNote(),
+      author: null,
+      links: [],
+      backlinks: [],
+    });
+
+    const first = await callGet('mi-articulo');
+
+    expect(first.res.headers.ETag).toMatch(/^"[A-Za-z0-9_-]+"$/);
+    expect(first.res.headers['Cache-Control']).toContain('must-revalidate');
+    expect(first.res.headers['Last-Modified']).toBe(
+      new Date('2026-01-02T00:00:00.000Z').toUTCString(),
     );
+
+    const second = await callGet('mi-articulo', {
+      'if-none-match': first.res.headers.ETag,
+    });
+
+    expect(second.res.statusCode).toBe(304);
+    expect(second.res.end).toHaveBeenCalled();
+    expect(second.res.json).not.toHaveBeenCalled();
+  });
+
+  it('accepts weak or listed If-None-Match values', async () => {
+    useCase.getPublicById.mockResolvedValue({
+      note: makePublicNote(),
+      author: null,
+      links: [],
+      backlinks: [],
+    });
+
+    const first = await callGet('mi-articulo');
+    const second = await callGet('mi-articulo', {
+      'if-none-match': `"otro", W/${first.res.headers.ETag}`,
+    });
+
+    expect(second.res.statusCode).toBe(304);
   });
 });

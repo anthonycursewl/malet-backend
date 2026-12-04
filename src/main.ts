@@ -38,16 +38,24 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Notas y su analítica nunca deben quedar en cachés intermedias.
+  // Notas y su analítica nunca deben quedar en cachés intermedias, salvo la
+  // lectura pública de una nota: esa usa ETag y revalidación obligatoria
+  // (`max-age=0, must-revalidate`) para que despublicar se vea al instante.
   app.use((req: any, res: any, next: () => void) => {
     const path: string = req.path ?? '';
+    const isPublicNoteRead =
+      req.method === 'GET' && /^\/public\/notes\/[^/]+\/?$/.test(path);
+
     if (
-      path.startsWith('/notes') ||
-      path.startsWith('/public/notes') ||
-      path.startsWith('/private/notes') ||
-      path.startsWith('/api-tokens')
+      !isPublicNoteRead &&
+      (path.startsWith('/notes') ||
+        path.startsWith('/public/notes') ||
+        path.startsWith('/private/notes') ||
+        path.startsWith('/api-tokens'))
     ) {
       res.setHeader('Cache-Control', 'no-store');
+    }
+    if (!isPublicNoteRead) {
       res.setHeader('Vary', 'Authorization, Origin');
     }
     if (path.startsWith('/private/notes')) {
