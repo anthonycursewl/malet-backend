@@ -23,6 +23,7 @@ import { SalesModule } from './context/sales/sales.module';
 import { CreditModule } from './context/credit/credit.module';
 import { ModulesModule } from './context/modules/modules.module';
 import { NotesModule } from './context/notes/notes.module';
+import { SubscriptionsModule } from './context/subscriptions/subscriptions.module';
 import { ApiTokensModule } from './context/api-tokens/api-tokens.module';
 import { ApiTokenGuard } from './auth/guards/api-token.guard';
 
@@ -98,6 +99,7 @@ import { ApiTokenGuard } from './auth/guards/api-token.guard';
     CreditModule,
     ModulesModule,
     NotesModule,
+    SubscriptionsModule,
     ApiTokensModule,
   ],
   providers: [

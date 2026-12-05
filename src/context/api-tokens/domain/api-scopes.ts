@@ -9,6 +9,8 @@ export type ApiScope =
   | 'transactions:write'
   | 'accounts:read'
   | 'accounts:write'
+  | 'subscriptions:read'
+  | 'subscriptions:write'
   | 'sales:read'
   | 'sales:write'
   | 'customers:read'
@@ -79,6 +81,24 @@ export const API_SCOPE_GROUPS: ApiScopeGroup[] = [
         value: 'accounts:write',
         label: 'Gestionar cuentas',
         description: 'Crear, actualizar y eliminar cuentas.',
+      },
+    ],
+  },
+  {
+    id: 'subscriptions',
+    label: 'Suscripciones',
+    description: 'Suscripciones personales y próximos cobros.',
+    scopes: [
+      {
+        value: 'subscriptions:read',
+        label: 'Leer suscripciones',
+        description: 'Consultar suscripciones y próximos cobros.',
+      },
+      {
+        value: 'subscriptions:write',
+        label: 'Gestionar suscripciones',
+        description:
+          'Crear, actualizar, marcar cobros, eliminar, restaurar y subir iconos.',
       },
     ],
   },

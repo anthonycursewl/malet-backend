@@ -40,6 +40,7 @@ model user {
   stores                    stores[]
   store_members             store_members[]
   credit_entries            credit_entries[]
+  subscriptions             subscriptions[]
   user_modules              user_modules[]
   notes                     notes[]
   note_links                note_links[]
@@ -365,6 +366,37 @@ model credit_entries {
   @@index([type])
   @@index([account_id])
   @@index([deleted_at])
+}
+
+/// Suscripciones personales del tracker de gastos recurrentes.
+model subscriptions {
+  id                String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  user_id           String    @db.VarChar(255)
+  name              String    @db.VarChar(120)
+  category          String    @db.VarChar(32)
+  plan              String?   @db.VarChar(120)
+  icon_url          String?   @db.VarChar(500)
+  amount            Decimal   @default(0) @db.Decimal(12, 2)
+  currency          String    @default("USD") @db.VarChar(8)
+  billing_cycle     String    @db.VarChar(16)
+  /// Día de corte (1-31); solo aplica a ciclos mensuales.
+  billing_day       Int?
+  activation_date   DateTime  @db.Date
+  next_charge_date  DateTime  @db.Date
+  auto_renew        Boolean   @default(true)
+  alert_days_before Int       @default(3)
+  status            String    @default("active") @db.VarChar(16)
+  notes             String?   @db.Text
+  last_charged_at   DateTime? @db.Timestamptz(6)
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime  @default(now()) @db.Timestamptz(6)
+  deleted_at        DateTime? @db.Timestamptz(6)
+
+  user user @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, status, next_charge_date])
+  @@index([user_id, deleted_at])
+  @@index([user_id, name])
 }
 
 model store_products {
