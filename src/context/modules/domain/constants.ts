@@ -1,10 +1,11 @@
 /**
- * Opt-in modules a user can turn on inside the app. The list is intentionally
- * small: it is the single source of truth the client uses to know which
- * optional features exist and whether each one is enabled.
+ * Opt-in modules a user can turn on inside the app. The list is the single
+ * source of truth the client uses to know which optional features exist and
+ * whether each one is enabled. It is currently empty; any key is rejected at
+ * runtime until a new module is added.
  */
-export const MODULE_KEYS = ['gym'] as const;
-export type ModuleKey = (typeof MODULE_KEYS)[number];
+export const MODULE_KEYS: readonly string[] = [];
+export type ModuleKey = string;
 
 export interface AvailableModule {
   key: ModuleKey;
@@ -14,15 +15,7 @@ export interface AvailableModule {
   opt_in: boolean;
 }
 
-export const AVAILABLE_MODULES: readonly AvailableModule[] = [
-  {
-    key: 'gym',
-    name: 'Gimnasio',
-    description:
-      'Rutina semanal (lunes a domingo) y registro de entrenamientos con métricas de progreso.',
-    opt_in: true,
-  },
-];
+export const AVAILABLE_MODULES: readonly AvailableModule[] = [];
 
 export function findAvailableModule(key: string): AvailableModule | undefined {
   return AVAILABLE_MODULES.find((module) => module.key === key);

@@ -32,8 +32,6 @@ negocio sigue siendo idempotente y no se vuelve a borrar nada.
 | --- | --- |
 | Perfil y credenciales | Anonimización de PII; contraseña y Google ID a `NULL` |
 | `notes`, `note_links`, `note_private_shares` | Hard delete (las vistas/eventos caen por cascada) |
-| `gym_sessions`, `gym_routines`, `gym_body_metrics` | Hard delete |
-| `gym_exercises` propios | Soft delete + nombre anonimizado (pueden estar referenciados) |
 | `taskiti_tasks`, `taskiti_analytics` | Hard delete |
 | `shared_accounts` | Hard delete (solo las del usuario) |
 | `client_ops`, `user_modules` | Hard delete |

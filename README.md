@@ -32,7 +32,6 @@ The source code is structured around functional domains located in `src/context/
 *   **`sales`**: Store notebook: products, payment methods, sales, receipts and QR invites, with a currency per store.
 *   **`credit`**: Accounts receivable/payable with a monthly calendar and wallet settlement.
 *   **`modules`**: Opt-in module activation per user (`user_modules`); the feature gate used by optional modules.
-*   **`gym`**: **Opt-in** gym module: weekly routine (Monday to Sunday), workout logging, body metrics and performance analytics.
 *   **`updater`**: Desktop app updater (manifest + release upload).
 *   **`garzon`**: Adapters for integration with the external "Garzon" system.
 
@@ -126,7 +125,6 @@ npm run test:e2e
     *   `taskiti-api-contract.md` — task app (auth, tasks, sync, analytics).
     *   `sales-api-contract.md` — store notebook (stores, products, payment methods, sales, reports, receipts, invites).
     *   `credit-api-contract.md` — accounts receivable/payable and calendar.
-    *   `gym-api-contract.md` — opt-in gym module (routine, sessions, metrics, body tracking).
 *   **Wallet / shared accounts**: see `.api-usage-guide.md`.
 
 ## 📄 License

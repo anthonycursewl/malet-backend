@@ -22,12 +22,6 @@ function createTransactionMock() {
     },
     note_links: { deleteMany: jest.fn().mockResolvedValue({ count: 2 }) },
     notes: { deleteMany: jest.fn().mockResolvedValue({ count: 4 }) },
-    gym_sessions: { deleteMany: jest.fn().mockResolvedValue({ count: 2 }) },
-    gym_routines: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
-    gym_body_metrics: {
-      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
-    },
-    gym_exercises: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     shared_accounts: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
     store_members: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
     store_invites: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
@@ -123,7 +117,7 @@ describe('DeleteUserAccountService', () => {
     expect(tx.notes.deleteMany).toHaveBeenCalledWith({
       where: { user_id: 'user-1' },
     });
-    expect(tx.gym_sessions.deleteMany).toHaveBeenCalledWith({
+    expect(tx.user_modules.deleteMany).toHaveBeenCalledWith({
       where: { user_id: 'user-1' },
     });
     expect(tx.taskiti_tasks.deleteMany).toHaveBeenCalledWith({

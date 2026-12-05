@@ -22,7 +22,6 @@ import { UpdaterModule } from './context/updater/updater.module';
 import { SalesModule } from './context/sales/sales.module';
 import { CreditModule } from './context/credit/credit.module';
 import { ModulesModule } from './context/modules/modules.module';
-import { GymModule } from './context/gym/gym.module';
 import { NotesModule } from './context/notes/notes.module';
 import { ApiTokensModule } from './context/api-tokens/api-tokens.module';
 import { ApiTokenGuard } from './auth/guards/api-token.guard';
@@ -98,7 +97,6 @@ import { ApiTokenGuard } from './auth/guards/api-token.guard';
     SalesModule,
     CreditModule,
     ModulesModule,
-    GymModule,
     NotesModule,
     ApiTokensModule,
   ],

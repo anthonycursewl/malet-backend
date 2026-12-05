@@ -32,7 +32,7 @@ function extractImageUrls(content: string): string[] {
  *
  * Decisión de retención (documentada también en la Política de Privacidad):
  * - Se eliminan de forma definitiva los datos personales/de contenido:
- *   notas, gimnasio, tareas Taskiti, cuentas compartidas, membresías de tienda,
+ *   notas, tareas Taskiti, cuentas compartidas, membresías de tienda,
  *   tokens de verificación/refresh, operaciones de sincronización y módulos.
  * - Se conservan los registros financieros/contables (wallet, créditos, ventas,
  *   facturas y recibos) porque pueden estar sujetos a obligaciones fiscales y
@@ -126,20 +126,6 @@ export class DeleteUserAccountService implements DeleteUserAccountUseCase {
       });
       await tx.note_links.deleteMany({ where: { user_id: userId } });
       await tx.notes.deleteMany({ where: { user_id: userId } });
-
-      await tx.gym_sessions.deleteMany({ where: { user_id: userId } });
-      await tx.gym_routines.deleteMany({ where: { user_id: userId } });
-      await tx.gym_body_metrics.deleteMany({ where: { user_id: userId } });
-      // Los ejercicios propios pueden estar referenciados por rutinas de
-      // otros usuarios: se conserva la fila sin contenido identificable.
-      await tx.gym_exercises.updateMany({
-        where: { user_id: userId },
-        data: {
-          name: 'Ejercicio eliminado',
-          equipment: null,
-          deleted_at: now,
-        },
-      });
 
       await tx.taskiti_tasks.deleteMany({ where: { user_id: userId } });
       await tx.taskiti_analytics.deleteMany({ where: { user_id: userId } });

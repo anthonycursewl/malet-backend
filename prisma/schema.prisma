@@ -41,10 +41,6 @@ model user {
   store_members             store_members[]
   credit_entries            credit_entries[]
   user_modules              user_modules[]
-  gym_exercises             gym_exercises[]
-  gym_routines              gym_routines[]
-  gym_sessions              gym_sessions[]
-  gym_body_metrics          gym_body_metrics[]
   notes                     notes[]
   note_links                note_links[]
   note_private_shares_created  note_private_shares[] @relation("note_private_share_creator")
@@ -620,7 +616,7 @@ model store_notification_logs {
 model user_modules {
   id         String    @id @db.VarChar(255)
   user_id    String    @db.VarChar(255)
-  /// Key of the optional module, e.g. `gym`.
+  /// Key of the optional module.
   module_key String    @db.VarChar(50)
   enabled    Boolean   @default(false)
   enabled_at DateTime? @db.Timestamptz(6)
@@ -632,188 +628,6 @@ model user_modules {
   @@unique([user_id, module_key])
   @@index([user_id])
   @@index([module_key])
-}
-
-// ---------------------------------------------------------------------------
-// Gym (opt-in module): weekly routine + workout logging
-// ---------------------------------------------------------------------------
-
-model gym_exercises {
-  id           String    @id @db.VarChar(255)
-  /// `null` => system catalog shared by every user; set => user-created exercise.
-  user_id      String?   @db.VarChar(255)
-  name         String    @db.VarChar(255)
-  muscle_group String    @db.VarChar(50)
-  equipment    String?   @db.VarChar(50)
-  type         String    @default("strength") @db.VarChar(20)
-  created_at   DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
-  deleted_at   DateTime? @db.Timestamptz(6)
-
-  user              user?                   @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  routine_exercises gym_routine_exercises[]
-  session_exercises gym_session_exercises[]
-
-  @@index([user_id])
-  @@index([muscle_group])
-  @@index([type])
-  @@index([deleted_at])
-}
-
-model gym_routines {
-  id          String    @id @db.VarChar(255)
-  user_id     String    @db.VarChar(255)
-  name        String    @db.VarChar(255)
-  description String?   @db.VarChar(1000)
-  /// Only one active routine per user (enforced by the service).
-  is_active   Boolean   @default(false)
-  created_at  DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at  DateTime  @default(now()) @db.Timestamptz(6)
-  deleted_at  DateTime? @db.Timestamptz(6)
-
-  user     user               @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  days     gym_routine_days[]
-  sessions gym_sessions[]
-
-  @@index([user_id])
-  @@index([is_active])
-  @@index([deleted_at])
-}
-
-model gym_routine_days {
-  id          String   @id @db.VarChar(255)
-  routine_id  String   @db.VarChar(255)
-  /// ISO day of week: 1 = Monday ... 7 = Sunday.
-  day_of_week Int
-  title       String?  @db.VarChar(255)
-  is_rest     Boolean  @default(false)
-  notes       String?  @db.VarChar(1000)
-  created_at  DateTime @default(now()) @db.Timestamptz(6)
-  updated_at  DateTime @default(now()) @db.Timestamptz(6)
-
-  routine   gym_routines            @relation(fields: [routine_id], references: [id], onDelete: Cascade)
-  exercises gym_routine_exercises[]
-  sessions  gym_sessions[]
-
-  @@unique([routine_id, day_of_week])
-  @@index([routine_id])
-}
-
-model gym_routine_exercises {
-  id             String   @id @db.VarChar(255)
-  routine_day_id String   @db.VarChar(255)
-  exercise_id    String   @db.VarChar(255)
-  position       Int
-  sets           Int      @default(3)
-  reps_min       Int?
-  reps_max       Int?
-  target_weight  Decimal? @db.Decimal(7, 2)
-  rest_seconds   Int?
-  superset_group String?  @db.VarChar(10)
-  notes          String?  @db.VarChar(500)
-  created_at     DateTime @default(now()) @db.Timestamptz(6)
-  updated_at     DateTime @default(now()) @db.Timestamptz(6)
-
-  routine_day gym_routine_days @relation(fields: [routine_day_id], references: [id], onDelete: Cascade)
-  exercise    gym_exercises    @relation(fields: [exercise_id], references: [id], onDelete: Restrict)
-
-  @@index([routine_day_id])
-  @@index([exercise_id])
-}
-
-model gym_sessions {
-  id               String    @id @db.VarChar(255)
-  user_id          String    @db.VarChar(255)
-  routine_id       String?   @db.VarChar(255)
-  routine_day_id   String?   @db.VarChar(255)
-  /// Workout day (UTC date, no time).
-  date             DateTime  @db.Date
-  /// `in_progress` | `completed` | `skipped`.
-  status           String    @default("completed") @db.VarChar(20)
-  started_at       DateTime? @db.Timestamptz(6)
-  finished_at      DateTime? @db.Timestamptz(6)
-  duration_minutes Int?
-  /// Perceived exertion 1-10.
-  rpe              Int?
-  notes            String?   @db.VarChar(2000)
-  created_at       DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at       DateTime  @default(now()) @db.Timestamptz(6)
-  deleted_at       DateTime? @db.Timestamptz(6)
-
-  user        user                    @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  routine     gym_routines?           @relation(fields: [routine_id], references: [id], onDelete: SetNull)
-  routine_day gym_routine_days?       @relation(fields: [routine_day_id], references: [id], onDelete: SetNull)
-  exercises   gym_session_exercises[]
-
-  @@index([user_id, date])
-  @@index([routine_id])
-  @@index([routine_day_id])
-  @@index([status])
-  @@index([deleted_at])
-}
-
-model gym_session_exercises {
-  id            String   @id @db.VarChar(255)
-  session_id    String   @db.VarChar(255)
-  /// Kept nullable so the history survives catalog changes.
-  exercise_id   String?  @db.VarChar(255)
-  /// Snapshot of the exercise name at logging time.
-  exercise_name String   @db.VarChar(255)
-  /// Snapshot of the muscle group (for volume-by-muscle metrics).
-  muscle_group  String?  @db.VarChar(50)
-  position      Int
-  notes         String?  @db.VarChar(500)
-  created_at    DateTime @default(now()) @db.Timestamptz(6)
-  updated_at    DateTime @default(now()) @db.Timestamptz(6)
-
-  session  gym_sessions   @relation(fields: [session_id], references: [id], onDelete: Cascade)
-  exercise gym_exercises? @relation(fields: [exercise_id], references: [id], onDelete: SetNull)
-  sets     gym_sets[]
-
-  @@index([session_id])
-  @@index([exercise_id])
-}
-
-model gym_sets {
-  id                  String   @id @db.VarChar(255)
-  session_exercise_id String   @db.VarChar(255)
-  set_number          Int
-  reps                Int?
-  weight              Decimal? @db.Decimal(7, 2)
-  rpe                 Int?
-  is_warmup           Boolean  @default(false)
-  completed           Boolean  @default(true)
-  /// Cardio support: when set, `reps`/`weight` stay null.
-  duration_seconds    Int?
-  distance_meters     Decimal? @db.Decimal(9, 2)
-  created_at          DateTime @default(now()) @db.Timestamptz(6)
-  updated_at          DateTime @default(now()) @db.Timestamptz(6)
-
-  session_exercise gym_session_exercises @relation(fields: [session_exercise_id], references: [id], onDelete: Cascade)
-
-  @@index([session_exercise_id])
-}
-
-/// Body tracking: one entry per day, so the client can upsert by date.
-model gym_body_metrics {
-  id             String    @id @db.VarChar(255)
-  user_id        String    @db.VarChar(255)
-  date           DateTime  @db.Date
-  weight_kg      Decimal?  @db.Decimal(6, 2)
-  body_fat_pct   Decimal?  @db.Decimal(5, 2)
-  muscle_mass_kg Decimal?  @db.Decimal(6, 2)
-  height_cm      Decimal?  @db.Decimal(5, 2)
-  /// Tape measurements in cm, e.g. `{ "chest": 102, "waist": 84 }`.
-  measurements   Json?
-  notes          String?   @db.VarChar(1000)
-  created_at     DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at     DateTime  @default(now()) @db.Timestamptz(6)
-  deleted_at     DateTime? @db.Timestamptz(6)
-
-  user user @relation(fields: [user_id], references: [id], onDelete: Cascade)
-
-  @@unique([user_id, date])
-  @@index([deleted_at])
 }
 
 /// Notas personales en Markdown (estilo Notion). Cada usuario solo ve las suyas.
