@@ -33,6 +33,7 @@ import { UpdateNoteDto } from '../../../application/dtos/update-note.dto';
 import { NotesQueryDto } from '../dtos/notes-query.dto';
 import { LinkTargetsQueryDto } from '../dtos/link-targets-query.dto';
 import { TrashQueryDto } from '../dtos/trash-query.dto';
+import { BulkNoteIdsDto } from '../dtos/bulk-note-ids.dto';
 
 /**
  * Imagen de una nota: **una** por petición, máximo 5 MB. El servidor la
@@ -163,6 +164,29 @@ export class NotesController {
       data: results.map((note) => note.toSummary()),
       nextCursor,
     };
+  }
+
+  /**
+   * Borrado lógico masivo. Los ids de otro usuario o inexistentes se ignoran
+   * silenciosamente (`deleted` solo cuenta las notas activas del usuario).
+   */
+  @Post('bulk-delete')
+  @AllowScopes('notes:write')
+  async bulkDelete(
+    @CurrentUser() user: { userId: string },
+    @Body() dto: BulkNoteIdsDto,
+  ) {
+    return this.notesUseCase.bulkDelete(user.userId, dto.ids);
+  }
+
+  /** Restauración masiva desde la papelera; ignora ids ajenos/inexistentes. */
+  @Post('bulk-restore')
+  @AllowScopes('notes:write')
+  async bulkRestore(
+    @CurrentUser() user: { userId: string },
+    @Body() dto: BulkNoteIdsDto,
+  ) {
+    return this.notesUseCase.bulkRestore(user.userId, dto.ids);
   }
 
   @Get(':ref')

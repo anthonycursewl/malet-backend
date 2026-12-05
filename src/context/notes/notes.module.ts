@@ -26,6 +26,7 @@ import { NotesService } from './application/notes.service';
 import { NoteShareService } from './application/note-share.service';
 import { NoteAnalyticsService } from './application/note-analytics.service';
 import { NoteAnalyticsScheduler } from './application/note-analytics.scheduler';
+import { NoteTrashScheduler } from './application/note-trash.scheduler';
 import { IpReputationService } from './application/ip-reputation.service';
 import { NoteRiskService } from './application/note-risk.service';
 import { NoteRiskScheduler } from './application/note-risk.scheduler';
@@ -93,6 +94,7 @@ import { NoteRiskGuard } from './infrastructure/adapters/guards/note-risk.guard'
     NoteRiskGuard,
     NoteRiskScheduler,
     NoteAnalyticsScheduler,
+    NoteTrashScheduler,
   ],
 })
 export class NotesModule {}

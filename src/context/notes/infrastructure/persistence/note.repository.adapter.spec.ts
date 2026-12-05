@@ -314,4 +314,68 @@ describe('NoteRepositoryAdapter (notas públicas)', () => {
       expect(result?.note.getSlug()).toBe('mi-nota');
     });
   });
+
+  describe('papelera masiva y purga física', () => {
+    const idA = '0190a5c8-7abc-7def-8abc-0123456789ab';
+    const idB = '0190a5c8-7abc-7def-9abc-0123456789ab';
+
+    beforeEach(() => {
+      prisma.notes.updateMany = jest.fn().mockResolvedValue({ count: 2 });
+      prisma.$executeRaw = jest.fn().mockResolvedValue(2);
+    });
+
+    it('softDeleteMany solo toca notas activas del usuario y sella ambas fechas', async () => {
+      const deleted = await adapter.softDeleteMany('user-1', [idA, idB]);
+
+      expect(deleted).toBe(2);
+      expect(prisma.notes.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: { in: [idA, idB] },
+          user_id: 'user-1',
+          deleted_at: null,
+        },
+        data: {
+          deleted_at: expect.any(Date),
+          updated_at: expect.any(Date),
+        },
+      });
+
+      const { data } = prisma.notes.updateMany.mock.calls[0][0];
+      expect(data.deleted_at.getTime()).toBe(data.updated_at.getTime());
+    });
+
+    it('restoreMany solo restaura notas borradas del usuario', async () => {
+      prisma.notes.updateMany.mockResolvedValue({ count: 1 });
+
+      const restored = await adapter.restoreMany('user-1', [idA]);
+
+      expect(restored).toBe(1);
+      expect(prisma.notes.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: { in: [idA] },
+          user_id: 'user-1',
+          deleted_at: { not: null },
+        },
+        data: { deleted_at: null, updated_at: expect.any(Date) },
+      });
+    });
+
+    it('purgeDeletedBefore borra un lote con el cutoff y devuelve las filas', async () => {
+      const cutoff = new Date('2026-11-05T03:30:00.000Z');
+
+      const deleted = await adapter.purgeDeletedBefore(cutoff, 500);
+
+      expect(deleted).toBe(2);
+      const sql = prisma.$executeRaw.mock.calls[0][0];
+      expect(sql.strings.join(' ')).toContain('deleted_at <');
+      expect(sql.values).toContain(cutoff);
+      expect(sql.values).toContain(500);
+    });
+
+    it('no ejecuta SQL con listas vacías', async () => {
+      await expect(adapter.softDeleteMany('user-1', [])).resolves.toBe(0);
+      await expect(adapter.restoreMany('user-1', [])).resolves.toBe(0);
+      expect(prisma.notes.updateMany).not.toHaveBeenCalled();
+    });
+  });
 });

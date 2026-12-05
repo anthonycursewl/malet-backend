@@ -6,6 +6,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  BulkDeleteResult,
+  BulkRestoreResult,
   ListNotesFilters,
   NoteDetailResult,
   NoteImageResult,
@@ -33,6 +35,7 @@ import {
   ImageProcessorPort,
 } from 'src/shared/infrastructure/image-processing/image-processor.port';
 import {
+  MAX_BULK_NOTE_IDS,
   NOTE_IMAGE_MAX_BYTES,
   NOTE_IMAGE_MAX_WIDTH,
   NOTE_IMAGE_QUALITY,
@@ -314,6 +317,43 @@ export class NotesService implements NotesUseCase {
     await Promise.allSettled(
       imageUrls.map((url) => this.fileStorage.deleteFile(url)),
     );
+  }
+
+  async bulkDelete(user_id: string, ids: string[]): Promise<BulkDeleteResult> {
+    const unique = this.normalizeBulkIds(ids);
+    const deleted = await this.noteRepository.softDeleteMany(user_id, unique);
+
+    return { requested: unique.length, deleted };
+  }
+
+  async bulkRestore(
+    user_id: string,
+    ids: string[],
+  ): Promise<BulkRestoreResult> {
+    const unique = this.normalizeBulkIds(ids);
+    const restored = await this.noteRepository.restoreMany(user_id, unique);
+
+    return { requested: unique.length, restored };
+  }
+
+  /**
+   * Deduplica y acota defensivamente a 100. El DTO ya rechaza lotes mayores o
+   * ids inválidos, pero el caso de uso puede invocarse desde otros adaptadores.
+   */
+  private normalizeBulkIds(ids: string[]): string[] {
+    const unique = [
+      ...new Set(
+        (Array.isArray(ids) ? ids : [])
+          .map((id) => (typeof id === 'string' ? id.trim() : ''))
+          .filter(Boolean),
+      ),
+    ];
+
+    if (unique.length === 0) {
+      throw new BadRequestException('ids must contain at least one note id');
+    }
+
+    return unique.slice(0, MAX_BULK_NOTE_IDS);
   }
 
   /** Slug de creación: derivado del título o el explícito del cliente. */

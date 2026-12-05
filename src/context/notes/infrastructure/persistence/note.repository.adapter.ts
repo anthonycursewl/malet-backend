@@ -293,6 +293,50 @@ export class NoteRepositoryAdapter implements NoteRepository {
     await this.prisma.notes.delete({ where: { id } });
   }
 
+  async softDeleteMany(user_id: string, ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+
+    // Un único `updateMany` es atómico: o se marcan todas las notas activas
+    // del usuario o ninguna. Los ids ajenos/inexistentes no coinciden.
+    const now = new Date();
+    const result = await this.prisma.notes.updateMany({
+      where: { id: { in: ids }, user_id, deleted_at: null },
+      data: { deleted_at: now, updated_at: now },
+    });
+
+    return result.count;
+  }
+
+  async restoreMany(user_id: string, ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+
+    // Solo las que están en la papelera del usuario: restaurar una activa no
+    // cuenta y no altera `updated_at`.
+    const result = await this.prisma.notes.updateMany({
+      where: { id: { in: ids }, user_id, deleted_at: { not: null } },
+      data: { deleted_at: null, updated_at: new Date() },
+    });
+
+    return result.count;
+  }
+
+  async purgeDeletedBefore(cutoff: Date, batchSize: number): Promise<number> {
+    // Lote acotado en una sola sentencia: el DELETE y la selección ven el mismo
+    // snapshot. `ORDER BY deleted_at` libera primero lo más antiguo.
+    return this.prisma.$executeRaw(Prisma.sql`
+      WITH batch AS (
+        SELECT id
+        FROM notes
+        WHERE deleted_at IS NOT NULL AND deleted_at < ${cutoff}
+        ORDER BY deleted_at ASC, id ASC
+        LIMIT ${batchSize}
+      )
+      DELETE FROM notes AS n
+      USING batch AS b
+      WHERE n.id = b.id
+    `);
+  }
+
   async slugExists(slug: string, exclude_id?: string): Promise<boolean> {
     const row = await this.prisma.notes.findFirst({
       where: {

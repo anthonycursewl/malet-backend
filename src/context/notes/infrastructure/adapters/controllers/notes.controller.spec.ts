@@ -54,4 +54,34 @@ describe('NotesController', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(useCase.uploadImage).not.toHaveBeenCalled();
   });
+
+  it('delegates the bulk soft delete', async () => {
+    const id = '0190a5c8-7abc-7def-8abc-0123456789ab';
+    useCase.bulkDelete = jest
+      .fn()
+      .mockResolvedValue({ requested: 1, deleted: 1 });
+
+    const result = await controller.bulkDelete(
+      { userId: 'user-1' },
+      { ids: [id] },
+    );
+
+    expect(useCase.bulkDelete).toHaveBeenCalledWith('user-1', [id]);
+    expect(result).toEqual({ requested: 1, deleted: 1 });
+  });
+
+  it('delegates the bulk restore', async () => {
+    const id = '0190a5c8-7abc-7def-8abc-0123456789ab';
+    useCase.bulkRestore = jest
+      .fn()
+      .mockResolvedValue({ requested: 1, restored: 1 });
+
+    const result = await controller.bulkRestore(
+      { userId: 'user-1' },
+      { ids: [id] },
+    );
+
+    expect(useCase.bulkRestore).toHaveBeenCalledWith('user-1', [id]);
+    expect(result).toEqual({ requested: 1, restored: 1 });
+  });
 });

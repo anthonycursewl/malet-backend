@@ -63,6 +63,9 @@ describe('NotesService', () => {
       delete: jest.fn(),
       restore: jest.fn(),
       hardDelete: jest.fn().mockResolvedValue(undefined),
+      softDeleteMany: jest.fn().mockResolvedValue(0),
+      restoreMany: jest.fn().mockResolvedValue(0),
+      purgeDeletedBefore: jest.fn().mockResolvedValue(0),
       findByTitle: jest.fn().mockResolvedValue(null),
       findTitles: jest.fn().mockResolvedValue([]),
       findLinkTargets: jest.fn().mockResolvedValue([]),
@@ -249,6 +252,56 @@ describe('NotesService', () => {
     await service.hardDelete('user-1', note.getId());
 
     expect(repository.hardDelete).toHaveBeenCalledWith(note.getId());
+  });
+
+  describe('operaciones masivas de papelera', () => {
+    const idA = '0190a5c8-7abc-7def-8abc-0123456789ab';
+    const idB = '0190a5c8-7abc-7def-9abc-0123456789ab';
+
+    it('bulkDelete deduplica ids y devuelve requested/deleted', async () => {
+      repository.softDeleteMany.mockResolvedValue(2);
+
+      const result = await service.bulkDelete('user-1', [idA, idB, idA]);
+
+      expect(repository.softDeleteMany).toHaveBeenCalledWith('user-1', [
+        idA,
+        idB,
+      ]);
+      expect(result).toEqual({ requested: 2, deleted: 2 });
+    });
+
+    it('bulkRestore deduplica ids y devuelve requested/restored', async () => {
+      repository.restoreMany.mockResolvedValue(1);
+
+      const result = await service.bulkRestore('user-1', [idA, idA]);
+
+      expect(repository.restoreMany).toHaveBeenCalledWith('user-1', [idA]);
+      expect(result).toEqual({ requested: 1, restored: 1 });
+    });
+
+    it('acota defensivamente a 100 ids únicos', async () => {
+      const ids = Array.from(
+        { length: 150 },
+        (_, index) =>
+          `00000000-0000-4000-8000-${index.toString(16).padStart(12, '0')}`,
+      );
+
+      const result = await service.bulkDelete('user-1', ids);
+
+      expect(repository.softDeleteMany.mock.calls[0][1]).toHaveLength(100);
+      expect(result.requested).toBe(100);
+    });
+
+    it('rechaza un lote vacío', async () => {
+      await expect(service.bulkDelete('user-1', [])).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      await expect(service.bulkRestore('user-1', [])).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(repository.softDeleteMany).not.toHaveBeenCalled();
+      expect(repository.restoreMany).not.toHaveBeenCalled();
+    });
   });
 
   it('rejects a duplicated title for the same user', async () => {

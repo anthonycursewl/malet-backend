@@ -37,6 +37,22 @@ export interface NoteImageResult {
   mime_type: string;
 }
 
+/** Resultado de un borrado lógico masivo. */
+export interface BulkDeleteResult {
+  /** Ids únicos solicitados (acotados a 100). */
+  requested: number;
+  /** Notas activas del usuario que pasaron a la papelera. */
+  deleted: number;
+}
+
+/** Resultado de una restauración masiva. */
+export interface BulkRestoreResult {
+  /** Ids únicos solicitados (acotados a 100). */
+  requested: number;
+  /** Notas borradas del usuario que se restauraron. */
+  restored: number;
+}
+
 export interface NotesUseCase {
   list(filters: ListNotesFilters): Promise<Note[]>;
   /** Papelera: solo notas con `deleted_at` dentro del usuario. */
@@ -69,4 +85,8 @@ export interface NotesUseCase {
   softDelete(user_id: string, id: string): Promise<Note>;
   restore(user_id: string, id: string): Promise<Note>;
   hardDelete(user_id: string, id: string): Promise<void>;
+  /** Borra lógicamente notas activas del usuario (1..100 ids únicos). */
+  bulkDelete(user_id: string, ids: string[]): Promise<BulkDeleteResult>;
+  /** Restaura notas borradas del usuario (1..100 ids únicos). */
+  bulkRestore(user_id: string, ids: string[]): Promise<BulkRestoreResult>;
 }

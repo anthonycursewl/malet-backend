@@ -1,6 +1,9 @@
 export const DEFAULT_NOTES_TAKE = 20;
 export const MAX_NOTES_TAKE = 50;
 
+/** Máximo de ids aceptados por las operaciones masivas de la papelera. */
+export const MAX_BULK_NOTE_IDS = 100;
+
 export const MAX_NOTE_TITLE_LENGTH = 255;
 export const MAX_NOTE_CONTENT_LENGTH = 100_000;
 export const MAX_NOTE_SEARCH_LENGTH = 200;

@@ -90,6 +90,23 @@ export interface NoteRepository {
   restore(id: string): Promise<Note>;
   hardDelete(id: string): Promise<void>;
 
+  /**
+   * Borrado lógico masivo. Solo afecta notas **activas** del usuario y sella
+   * `deleted_at` y `updated_at` con el mismo instante (la papelera ordena por
+   * `updated_at`). Devuelve cuántas filas cambiaron.
+   */
+  softDeleteMany(user_id: string, ids: string[]): Promise<number>;
+
+  /** Restaura solo notas **borradas** del usuario. Devuelve las restauradas. */
+  restoreMany(user_id: string, ids: string[]): Promise<number>;
+
+  /**
+   * Purga física de hasta `batchSize` notas con `deleted_at < cutoff`.
+   * Las cascadas de Postgres limpian links/views/events/shares. Devuelve las
+   * filas eliminadas en este lote.
+   */
+  purgeDeletedBefore(cutoff: Date, batchSize: number): Promise<number>;
+
   /** Comprueba títulos únicos (case-insensitive). */
   findByTitle(
     user_id: string,
