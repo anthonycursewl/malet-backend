@@ -128,6 +128,10 @@ export class SubscriptionsService implements SubscriptionsUseCase {
     });
   }
 
+  async listDeleted(user_id: string): Promise<Subscription[]> {
+    return this.subscriptionRepository.findDeleted(user_id);
+  }
+
   async upcoming(
     user_id: string,
     days: number = DEFAULT_UPCOMING_DAYS,

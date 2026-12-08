@@ -21,6 +21,7 @@ export interface SubscriptionsUseCase {
     user_id: string,
     status?: SubscriptionListFilter,
   ): Promise<Subscription[]>;
+  listDeleted(user_id: string): Promise<Subscription[]>;
   upcoming(user_id: string, days?: number): Promise<UpcomingSubscription[]>;
   getById(
     user_id: string,

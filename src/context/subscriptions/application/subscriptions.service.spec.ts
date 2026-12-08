@@ -73,6 +73,7 @@ describe('SubscriptionsService', () => {
       save: jest.fn().mockImplementation(async (item: Subscription) => item),
       findById: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
+      findDeleted: jest.fn().mockResolvedValue([]),
       findUpcoming: jest.fn().mockResolvedValue([]),
       update: jest.fn().mockImplementation(async (item: Subscription) => item),
       delete: jest.fn().mockImplementation(async (item: Subscription) => item),
@@ -238,6 +239,20 @@ describe('SubscriptionsService', () => {
         service.list('user-1', 'expired' as any),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(repository.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listDeleted', () => {
+    it('reads soft-deleted subscriptions for the user', async () => {
+      const deleted = makeSubscription({
+        deleted_at: new Date('2026-06-01T00:00:00.000Z'),
+      });
+      repository.findDeleted.mockResolvedValue([deleted]);
+
+      const result = await service.listDeleted('user-1');
+
+      expect(repository.findDeleted).toHaveBeenCalledWith('user-1');
+      expect(result).toEqual([deleted]);
     });
   });
 

@@ -76,6 +76,17 @@ export class SubscriptionsController {
     return { data: subscriptions.map(toSubscriptionView) };
   }
 
+  /** Suscripciones con borrado lógico, listas para restaurar o purgar. */
+  @Get('trash')
+  @AllowScopes('subscriptions:read')
+  async trash(@CurrentUser() user: { userId: string }) {
+    const subscriptions = await this.subscriptionsUseCase.listDeleted(
+      user.userId,
+    );
+
+    return { data: subscriptions.map(toSubscriptionView) };
+  }
+
   /** Activas, con renovación automática y cobro entre hoy y hoy+`days`. */
   @Get('upcoming')
   @AllowScopes('subscriptions:read')
@@ -94,6 +105,20 @@ export class SubscriptionsController {
         days_until,
       })),
     };
+  }
+
+  @Get(':id')
+  @AllowScopes('subscriptions:read')
+  async detail(
+    @CurrentUser() user: { userId: string },
+    @Param('id') id: string,
+  ) {
+    const subscription = await this.subscriptionsUseCase.getById(
+      user.userId,
+      id,
+    );
+
+    return toSubscriptionView(subscription);
   }
 
   @Post()

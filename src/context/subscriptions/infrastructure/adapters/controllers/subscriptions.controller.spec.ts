@@ -57,6 +57,7 @@ describe('SubscriptionsController', () => {
     useCase = {
       create: jest.fn(),
       list: jest.fn(),
+      listDeleted: jest.fn(),
       upcoming: jest.fn(),
       getById: jest.fn(),
       update: jest.fn(),
@@ -100,6 +101,44 @@ describe('SubscriptionsController', () => {
     await controller.list({ userId: 'user-1' }, { status: 'all' });
 
     expect(useCase.list).toHaveBeenCalledWith('user-1', 'all');
+  });
+
+  it('lists soft-deleted subscriptions in the trash', async () => {
+    useCase.listDeleted.mockResolvedValue([
+      makeSubscription({
+        deleted_at: new Date('2026-06-01T00:00:00.000Z'),
+      }),
+    ]);
+
+    const result = await controller.trash({ userId: 'user-1' });
+
+    expect(useCase.listDeleted).toHaveBeenCalledWith('user-1');
+    expect(result.data[0]).toEqual(
+      expect.objectContaining({
+        id: '0190a5c8-7abc-7def-8abc-0123456789ab',
+        deleted_at: '2026-06-01T00:00:00.000Z',
+      }),
+    );
+  });
+
+  it('returns a single subscription by id', async () => {
+    useCase.getById.mockResolvedValue(makeSubscription());
+
+    const result = await controller.detail(
+      { userId: 'user-1' },
+      '0190a5c8-7abc-7def-8abc-0123456789ab',
+    );
+
+    expect(useCase.getById).toHaveBeenCalledWith(
+      'user-1',
+      '0190a5c8-7abc-7def-8abc-0123456789ab',
+    );
+    expect(result).toEqual(
+      expect.objectContaining({
+        activation_date: '2026-01-15',
+        next_charge_date: '2026-02-15',
+      }),
+    );
   });
 
   it('returns upcoming subscriptions with days_until', async () => {

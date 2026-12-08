@@ -24,6 +24,8 @@ export interface SubscriptionRepository {
     include_deleted?: boolean,
   ): Promise<Subscription | null>;
   findMany(options: ListSubscriptionsOptions): Promise<Subscription[]>;
+  /** Suscripciones con borrado lógico, de la más reciente a la más antigua. */
+  findDeleted(user_id: string): Promise<Subscription[]>;
   /** Suscripciones activas con renovación y cobro dentro de [from, to]. */
   findUpcoming(options: UpcomingSubscriptionsOptions): Promise<Subscription[]>;
   update(subscription: Subscription): Promise<Subscription>;

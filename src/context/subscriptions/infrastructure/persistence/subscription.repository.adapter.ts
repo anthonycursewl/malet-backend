@@ -89,6 +89,18 @@ export class SubscriptionRepositoryAdapter implements SubscriptionRepository {
     return rows.map((row) => this.toEntity(row));
   }
 
+  async findDeleted(user_id: string): Promise<Subscription[]> {
+    const rows = await this.prisma.subscriptions.findMany({
+      where: {
+        user_id,
+        deleted_at: { not: null },
+      },
+      orderBy: [{ deleted_at: 'desc' }, { id: 'desc' }],
+    });
+
+    return rows.map((row) => this.toEntity(row));
+  }
+
   async findUpcoming(
     options: UpcomingSubscriptionsOptions,
   ): Promise<Subscription[]> {
