@@ -57,6 +57,20 @@ export class AiChatRequestDto {
   @IsOptional()
   @IsBoolean()
   stream?: boolean;
+
+  @IsOptional()
+  @IsIn(['es', 'en'])
+  locale?: 'es' | 'en';
+}
+
+export class AiApprovalDecisionDto {
+  @IsIn(['approve', 'reject'])
+  decision: 'approve' | 'reject';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1_000)
+  reason?: string;
 }
 
 export class AiConnectProviderDto {

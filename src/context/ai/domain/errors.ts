@@ -7,7 +7,10 @@ export type AiErrorCode =
   | 'AI_UNAVAILABLE'
   | 'AI_TOOL_NOT_FOUND'
   | 'AI_TOOL_FAILED'
-  | 'AI_MAX_STEPS';
+  | 'AI_MAX_STEPS'
+  | 'AI_RUN_NOT_FOUND'
+  | 'AI_APPROVAL_NOT_FOUND'
+  | 'AI_RUN_STATE';
 
 /**
  * Error de dominio del harness. La capa HTTP decide el status; los adapters

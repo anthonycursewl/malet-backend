@@ -32,6 +32,7 @@ export type AiFinishReason =
   | 'length'
   | 'content_filter'
   | 'approval_required'
+  | 'cancelled'
   | 'error';
 
 export type JsonSchema = Record<string, unknown>;
@@ -77,6 +78,8 @@ export interface LlmRequest {
 
 export interface LlmResponse {
   text: string;
+  /** Razonamiento opcional que algunos modelos exponen por separado. */
+  reasoning?: string;
   toolCalls: AiToolCall[];
   finishReason: AiFinishReason;
   usage: AiUsage;

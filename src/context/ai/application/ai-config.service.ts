@@ -54,6 +54,11 @@ export class AiConfigService {
     return this.bool('AI_ALLOW_PRIVATE_BASE_URL');
   }
 
+  /** Frecuencia con la que `GET /ai/runs/:id/events` busca eventos nuevos. */
+  get runEventPollMs(): number {
+    return this.number('AI_RUN_EVENT_POLL_MS', 1_000, 100, 10_000);
+  }
+
   apiKeyFor(kind: AiProviderKind): string | undefined {
     switch (kind) {
       case 'gemini':

@@ -1,5 +1,142 @@
 import { HarnessService } from 'src/context/ai/application/harness/harness.service';
 
+function fakeRepositories() {
+  const runs = new Map<string, any>();
+  const messages: any[] = [];
+  const approvals: any[] = [];
+
+  const runRepository = {
+    create: jest.fn(async (input: any) => {
+      const record = {
+        ...input,
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+        toolCalls: 0,
+        finishReason: null,
+        errorCode: null,
+        errorMessage: null,
+        steps: [],
+        events: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        completedAt: null,
+      };
+      runs.set(record.id, record);
+      return record;
+    }),
+    get: jest.fn(async (userId: string, runId: string) => {
+      const run = runs.get(runId);
+      return run && run.userId === userId ? run : null;
+    }),
+    update: jest.fn(async (_userId: string, runId: string, patch: any) => {
+      const run = { ...runs.get(runId), ...patch, updatedAt: new Date() };
+      runs.set(runId, run);
+      return run;
+    }),
+    appendEvents: jest.fn(
+      async (_userId: string, runId: string, events: any[]) => {
+        const run = runs.get(runId);
+        run.events.push(...events);
+      },
+    ),
+    getEvents: jest.fn(async (_userId: string, runId: string) => {
+      return runs.get(runId)?.events ?? [];
+    }),
+  };
+
+  const messageRepository = {
+    append: jest.fn(async (input: any) => {
+      const record = {
+        ...input,
+        id: `message-${messages.length + 1}`,
+        content: input.content ?? null,
+        reasoning: input.reasoning ?? null,
+        toolCallId: input.toolCallId ?? null,
+        toolCalls: input.toolCalls ?? null,
+        name: input.name ?? null,
+        createdAt: new Date(),
+      };
+      messages.push(record);
+      return record;
+    }),
+    list: jest.fn(async () => messages),
+    nextSequence: jest.fn(async () => messages.length + 1),
+  };
+
+  const approvalRepository = {
+    create: jest.fn(async (input: any) => {
+      const record = {
+        ...input,
+        id: `approval-${approvals.length + 1}`,
+        status: 'pending',
+        decision: null,
+        reason: null,
+        result: null,
+        error: null,
+        createdAt: new Date(),
+        decidedAt: null,
+        executedAt: null,
+      };
+      approvals.push(record);
+      return record;
+    }),
+    get: jest.fn(async (_userId: string, runId: string, id: string) => {
+      return (
+        approvals.find(
+          (approval) => approval.id === id && approval.runId === runId,
+        ) ?? null
+      );
+    }),
+    listByRun: jest.fn(async (_userId: string, runId: string) =>
+      approvals.filter((approval) => approval.runId === runId),
+    ),
+    listPending: jest.fn(async (_userId: string, runId: string) =>
+      approvals.filter(
+        (approval) => approval.runId === runId && approval.status === 'pending',
+      ),
+    ),
+    decide: jest.fn(
+      async (
+        _userId: string,
+        _runId: string,
+        id: string,
+        decision: 'approve' | 'reject',
+        reason?: string,
+      ) => {
+        const approval = approvals.find((item) => item.id === id);
+        approval.status = decision === 'approve' ? 'approved' : 'rejected';
+        approval.decision = decision;
+        approval.reason = reason ?? null;
+        approval.decidedAt = new Date();
+        return approval;
+      },
+    ),
+    markExecuted: jest.fn(
+      async (
+        _userId: string,
+        _runId: string,
+        id: string,
+        result: unknown,
+        error?: string,
+      ) => {
+        const approval = approvals.find((item) => item.id === id);
+        approval.result = result;
+        approval.error = error ?? null;
+        approval.executedAt = new Date();
+        return approval;
+      },
+    ),
+  };
+
+  return {
+    runs,
+    messages,
+    approvals,
+    runRepository,
+    messageRepository,
+    approvalRepository,
+  };
+}
+
 function fakeProvider(responses: any[]) {
   const chat = jest.fn();
   for (const response of responses) chat.mockResolvedValueOnce(response);
@@ -58,6 +195,7 @@ function buildHarness(options: {
   };
   const usage = { record: jest.fn().mockResolvedValue(undefined) };
   const config = { maxToolSteps: options.maxSteps ?? 3 };
+  const repositories = fakeRepositories();
 
   const harness = new HarnessService(
     providers as any,
@@ -65,9 +203,19 @@ function buildHarness(options: {
     tools as any,
     usage as any,
     config as any,
+    repositories.runRepository as any,
+    repositories.messageRepository as any,
+    repositories.approvalRepository as any,
   );
 
-  return { harness, chat, tool, usage, promptBuilder };
+  return {
+    harness,
+    chat,
+    tool,
+    usage,
+    promptBuilder,
+    repositories,
+  };
 }
 
 describe('HarnessService', () => {

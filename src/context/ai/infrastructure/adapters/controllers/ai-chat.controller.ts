@@ -1,26 +1,23 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
   HttpCode,
-  HttpException,
   HttpStatus,
   Inject,
   Post,
-  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { AllowScopes } from 'src/auth/decorators/api-scopes.decorator';
-import { AiError } from 'src/context/ai/domain/errors';
 import {
   AI_CHAT_USECASE,
   type AiChatUseCase,
 } from 'src/context/ai/domain/ports/in/ai-chat.usecase';
 import { AiChatRequestDto } from 'src/context/ai/infrastructure/adapters/dtos/ai.dto';
+import { toAiHttpException } from 'src/context/ai/infrastructure/adapters/controllers/ai-http-error.mapper';
 
 @Controller('ai')
 @UseGuards(JwtAuthGuard)
@@ -68,7 +65,7 @@ export class AiChatController {
         createdAt: result.createdAt.toISOString(),
       };
     } catch (error) {
-      throw this.toHttpException(error);
+      throw toAiHttpException(error);
     }
   }
 
@@ -82,38 +79,5 @@ export class AiChatController {
   @AllowScopes('ai:read')
   async health() {
     return this.chatUseCase.health();
-  }
-
-  private toHttpException(error: unknown): HttpException {
-    if (!(error instanceof AiError)) {
-      return new HttpException(
-        {
-          code: 'AI_UNAVAILABLE',
-          message: 'El servicio de IA no está disponible.',
-        },
-        HttpStatus.BAD_GATEWAY,
-      );
-    }
-
-    const body = {
-      code: error.code,
-      message: error.message,
-      ...(error.retryAfterSeconds
-        ? { retryAfterSeconds: error.retryAfterSeconds }
-        : {}),
-    };
-
-    switch (error.code) {
-      case 'AI_AUTH_FAILED':
-        return new UnauthorizedException(body);
-      case 'AI_RATE_LIMIT':
-        return new HttpException(body, HttpStatus.TOO_MANY_REQUESTS);
-      case 'AI_BAD_REQUEST':
-        return new BadRequestException(body);
-      case 'AI_CONTENT_FILTERED':
-        return new HttpException(body, 422);
-      default:
-        return new HttpException(body, HttpStatus.BAD_GATEWAY);
-    }
   }
 }

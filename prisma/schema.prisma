@@ -49,6 +49,9 @@ model user {
   api_tokens                api_tokens[]
   ai_provider_configs       ai_provider_configs[]
   ai_usage_events           ai_usage_events[]
+  ai_runs                   ai_runs[]
+  ai_run_messages           ai_run_messages[]
+  ai_approvals              ai_approvals[]
 
   @@index([deleted_at])
 }
@@ -949,4 +952,94 @@ model ai_usage_events {
 
   @@index([user_id, created_at])
   @@index([provider, model, created_at])
+}
+
+/// Ejecución persistida del agente. Guarda estado, uso y el log normalizado de
+/// eventos para poder reconectar por SSE. No duplica secretos ni API keys.
+model ai_runs {
+  id                 String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  user_id            String   @db.VarChar(255)
+  /// running | awaiting_approval | completed | failed | cancelled
+  status             String   @default("running") @db.VarChar(24)
+  provider           String   @db.VarChar(40)
+  api_format         String   @default("openai") @db.VarChar(16)
+  model              String   @db.VarChar(120)
+  provider_config_id String?  @db.Uuid
+  locale             String?  @db.VarChar(8)
+  temperature        Float?
+  max_tokens         Int?
+  input_tokens       Int      @default(0)
+  output_tokens      Int      @default(0)
+  total_tokens       Int      @default(0)
+  tool_calls         Int      @default(0)
+  finish_reason      String?  @db.VarChar(32)
+  error_code         String?  @db.VarChar(64)
+  error_message      String?  @db.Text
+  /// Pasos de tools ejecutados en la corrida (HarnessToolStep[]).
+  steps              Json?
+  /// Log de eventos normalizados (`run.started`, `text.delta`, etc.).
+  events             Json?
+  created_at         DateTime @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  completed_at       DateTime? @db.Timestamptz(6)
+
+  user      user             @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  messages  ai_run_messages[]
+  approvals ai_approvals[]
+
+  @@index([user_id, created_at])
+  @@index([user_id, status])
+}
+
+/// Transcrito de mensajes de una corrida, incluidos los prompts y los
+/// resultados de tools. `sequence` conserva el orden exacto del loop.
+model ai_run_messages {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  run_id       String   @db.Uuid
+  user_id      String   @db.VarChar(255)
+  sequence     Int
+  /// system | user | assistant | tool
+  role         String   @db.VarChar(16)
+  content      String?  @db.Text
+  reasoning    String?  @db.Text
+  tool_call_id String?  @db.VarChar(120)
+  /// AiToolCall[] cuando el mensaje es del asistente.
+  tool_calls   Json?
+  name         String?  @db.VarChar(120)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  run  ai_runs @relation(fields: [run_id], references: [id], onDelete: Cascade)
+  user user    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([run_id, sequence])
+  @@index([run_id, created_at])
+  @@index([user_id, created_at])
+}
+
+/// Aprobación humana de una tool de escritura. El harness pausa la corrida y
+/// espera la decisión; el payload permite reconstruir la llamada al reanudar.
+model ai_approvals {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  run_id       String   @db.Uuid
+  user_id      String   @db.VarChar(255)
+  tool_call_id String   @db.VarChar(120)
+  tool_name    String   @db.VarChar(120)
+  arguments    Json
+  /// pending | approved | rejected
+  status       String   @default("pending") @db.VarChar(16)
+  /// approve | reject
+  decision     String?  @db.VarChar(16)
+  reason       String?  @db.Text
+  result       Json?
+  error        String?  @db.Text
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  decided_at   DateTime? @db.Timestamptz(6)
+  executed_at  DateTime? @db.Timestamptz(6)
+
+  run  ai_runs @relation(fields: [run_id], references: [id], onDelete: Cascade)
+  user user    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([run_id, tool_call_id])
+  @@index([user_id, status])
+  @@index([run_id, status])
 }

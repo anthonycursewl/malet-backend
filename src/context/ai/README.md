@@ -23,11 +23,12 @@ src/context/ai/
 ├── application/
 │   ├── ai-config.service.ts      # Env tipado + defaults
 │   ├── ai-chat.service.ts        # Implementa AiChatUseCase
+│   ├── ai-runs.service.ts        # Corridas persistentes, replay y aprobaciones
 │   ├── ai-providers.service.ts   # CRUD BYOK + catálogo
 │   ├── policies/
 │   │   └── ai-url-policy.ts      # Validación de URL base / SSRF
 │   ├── harness/
-│   │   ├── harness.service.ts    # Loop del agente
+│   │   ├── harness.service.ts    # Loop del agente + stream de eventos
 │   │   ├── provider-registry.service.ts
 │   │   ├── prompt-builder.service.ts
 │   │   ├── tool-registry.service.ts
@@ -61,6 +62,16 @@ POST /ai/chat
 ```
 
 El loop termina cuando el modelo responde sin `toolCalls`, cuando se alcanza `AI_MAX_TOOL_STEPS`, o cuando una tool de escritura requiere aprobación.
+
+`HarnessService.start()` devuelve `{ runId, events }` donde `events` es un `AsyncGenerator` de eventos normalizados (`run.started`, `text.delta`, `reasoning.delta`, `tool.started`, `tool.completed`, `tool.approval_required`, `run.completed`, `run.error`, `run.cancelled`). El modo síncrono `run()` consume ese mismo stream, de modo que `/ai/chat` mantiene su contrato.
+
+### Corridas y aprobaciones
+
+1. `POST /ai/runs` crea una fila en `ai_runs`, persiste el prompt en `ai_run_messages` y ejecuta el loop.
+2. Si una tool de escritura no está aprobada, se crea una fila `ai_approvals` con estado `pending`, la corrida pasa a `awaiting_approval` y el stream termina con `tool.approval_required`.
+3. `POST /ai/runs/:id/approvals/:approvalId` con `{ decision: "approve" | "reject" }` reanuda el loop. Al aprobar se ejecuta la tool; al rechazar se escribe un resultado de tool con `rejected: true` para que el modelo continúe.
+4. `POST /ai/runs/:id/cancel` aborta la corrida activa y marca el estado `cancelled`.
+5. `GET /ai/runs/:id/events` reproduce los eventos persistidos y sigue leyendo nuevos con keepalive hasta el estado terminal.
 
 ## Añadir una tool
 
@@ -138,6 +149,7 @@ AI_MAX_TOOL_STEPS=5
 AI_MAX_CONTEXT_CHARS=8000
 AI_MAX_HISTORY_MESSAGES=20
 AI_REQUEST_TIMEOUT_MS=60000
+AI_RUN_EVENT_POLL_MS=1000         # refresco de GET /ai/runs/:id/events
 AI_ALLOW_INSECURE_BASE_URL=false
 AI_ALLOW_PRIVATE_BASE_URL=false
 GEMINI_API_KEY=
@@ -153,6 +165,11 @@ Los defaults viven en `AiConfigService`; ningún servicio lee `process.env` dire
 
 ```
 POST   /ai/chat                       # compatibilidad con la app
+POST   /ai/runs                       # crear corrida (JSON o SSE con Accept/stream)
+GET    /ai/runs/:id                   # estado + mensajes + aprobaciones pendientes
+GET    /ai/runs/:id/events            # replay + tail SSE
+POST   /ai/runs/:id/approvals/:approvalId  # aprobar o rechazar
+POST   /ai/runs/:id/cancel            # cancelar
 GET    /ai/models                     # modelos del proveedor activo
 GET    /ai/health
 GET    /ai/providers                  # catálogo + conexiones
@@ -172,8 +189,11 @@ Modelos Prisma añadidos:
 
 - `ai_provider_configs`: conexiones BYOK cifradas.
 - `ai_usage_events`: tokens, tool calls y latencia por ejecución.
+- `ai_runs`: estado, proveedor/formato/modelo, uso acumulado, pasos y log de eventos.
+- `ai_run_messages`: transcrito ordenado (system/user/assistant/tool) para reanudar.
+- `ai_approvals`: payload de la tool, decisión, resultado y timestamps.
 
-La migración `20261209120000_ai_harness` es aditiva; no toca tablas existentes. Para aplicarla:
+Migraciones aditivas: `20261209120000_ai_harness`, `20261209130000_ai_api_format` y `20261209140000_ai_runs_approvals`. No tocan tablas existentes. Para aplicarlas:
 
 ```bash
 npx prisma migrate deploy
@@ -187,13 +207,12 @@ npx prisma migrate dev
 npx jest src/context/ai --runInBand
 ```
 
-Cubren el loop del harness (tool calls, unknown tool, aprobación, max steps), el registro de tools, el cifrado y la política de URLs.
+Cubren el loop del harness (tool calls, unknown tool, aprobación, max steps), streaming y persistencia, pausa/reanudación, rechazo, cancelación, el controller SSE, el wiring del módulo, el registro de tools, el cifrado y la política de URLs.
 
 ## Siguientes pasos
 
-1. **Streaming**: añadir `POST /ai/chat/stream` con SSE y eventos `text.delta`, `tool.started`, `tool.completed`.
-2. **Aprobaciones**: persistir `ai_runs` + `ai_approvals` y exponer `POST /ai/runs/:id/approvals/:approvalId`.
-3. **Historial**: `ai_runs` y `ai_run_messages` para conversaciones server-side.
-4. **Cuotas**: `AiUsageService` ya registra; falta la política por plan y el dashboard.
-5. **Más tools**: transacciones, tags, ventas y Garzón.
-6. **MCP**: reutilizar el `ToolRegistry` para exponer las mismas tools por MCP.
+1. **Streaming de proveedor**: los adapters actuales exponen la respuesta completa; el siguiente paso es consumir deltas nativos (SSE de OpenAI/Anthropic) manteniendo los mismos eventos.
+2. **Cuotas**: `AiUsageService` ya registra; falta la política por plan y el dashboard.
+3. **Más tools**: transacciones, tags, ventas y Garzón.
+4. **MCP**: reutilizar el `ToolRegistry` para exponer las mismas tools por MCP.
+5. **Reintentos**: si el proceso cae entre aprobar y ejecutar una tool, `ai_approvals` queda `approved` sin resultado; conviene un reconciliador.
