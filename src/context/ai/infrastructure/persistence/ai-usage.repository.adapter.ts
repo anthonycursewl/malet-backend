@@ -19,6 +19,8 @@ export class AiUsageRepositoryAdapter implements AiUsageRepository {
         input_tokens: event.inputTokens,
         output_tokens: event.outputTokens,
         total_tokens: event.totalTokens,
+        cached_input_tokens: event.cachedInputTokens ?? 0,
+        cache_creation_input_tokens: event.cacheCreationInputTokens ?? 0,
         tool_calls: event.toolCalls,
         latency_ms: event.latencyMs,
       },

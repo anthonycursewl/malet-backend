@@ -36,6 +36,7 @@ export interface AiRunRecord {
   format: AiApiFormat;
   model: string;
   providerConfigId: string | null;
+  conversationId: string | null;
   locale: 'es' | 'en' | null;
   temperature: number | null;
   maxTokens: number | null;

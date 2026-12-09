@@ -13,6 +13,7 @@ import {
 } from 'src/context/ai/domain/run';
 import type {
   AiApiFormat,
+  AiCacheDirective,
   AiFinishReason,
   AiMessage,
   AiToolCall,
@@ -24,6 +25,7 @@ import type {
 } from 'src/context/ai/domain/types';
 import type { ResolvedProvider } from 'src/context/ai/application/harness/provider-registry.service';
 import { AiConfigService } from 'src/context/ai/application/ai-config.service';
+import { aiCacheDirective } from 'src/context/ai/application/harness/ai-cache';
 import { ProviderRegistryService } from 'src/context/ai/application/harness/provider-registry.service';
 import { PromptBuilderService } from 'src/context/ai/application/harness/prompt-builder.service';
 import { ToolRegistryService } from 'src/context/ai/application/harness/tool-registry.service';
@@ -49,6 +51,8 @@ interface RunContext {
   provider: ResolvedProvider;
   format: AiApiFormat;
   model: string;
+  conversationId: string | null;
+  cache: AiCacheDirective;
   locale?: 'es' | 'en';
   temperature?: number;
   maxTokens?: number;
@@ -84,10 +88,18 @@ function emptyUsage(): AiUsage {
 }
 
 function addUsage(total: AiUsage, next: AiUsage): AiUsage {
+  const cachedInputTokens =
+    (total.cachedInputTokens ?? 0) + (next.cachedInputTokens ?? 0);
+  const cacheCreationInputTokens =
+    (total.cacheCreationInputTokens ?? 0) +
+    (next.cacheCreationInputTokens ?? 0);
+
   return {
     inputTokens: total.inputTokens + (next.inputTokens ?? 0),
     outputTokens: total.outputTokens + (next.outputTokens ?? 0),
     totalTokens: total.totalTokens + (next.totalTokens ?? 0),
+    ...(cachedInputTokens > 0 ? { cachedInputTokens } : {}),
+    ...(cacheCreationInputTokens > 0 ? { cacheCreationInputTokens } : {}),
   };
 }
 
@@ -196,6 +208,26 @@ export class HarnessService {
     return updated;
   }
 
+  private cacheFor(
+    resolved: ResolvedProvider,
+    model: string,
+    userId: string,
+    conversationId?: string,
+  ): AiCacheDirective {
+    return aiCacheDirective({
+      enabled: this.config.cacheEnabled,
+      ttl: this.config.cacheTtl,
+      identity: {
+        userId,
+        provider: resolved.kind,
+        format: resolved.format,
+        providerConfigId: resolved.configId,
+        model,
+        conversationId,
+      },
+    });
+  }
+
   private async createRun(input: HarnessRunInput): Promise<RunContext> {
     const resolved = await this.providers.resolve(
       input.userId,
@@ -211,6 +243,8 @@ export class HarnessService {
       provider: resolved,
       format: resolved.format,
       model,
+      conversationId: input.conversationId ?? null,
+      cache: this.cacheFor(resolved, model, input.userId, input.conversationId),
       locale: input.locale,
       temperature: input.temperature,
       maxTokens: input.maxTokens,
@@ -232,6 +266,7 @@ export class HarnessService {
       format: resolved.format,
       model,
       providerConfigId: resolved.configId,
+      conversationId: input.conversationId ?? null,
       locale: input.locale ?? null,
       temperature: input.temperature ?? null,
       maxTokens: input.maxTokens ?? null,
@@ -263,6 +298,13 @@ export class HarnessService {
       provider: resolved,
       format: resolved.format,
       model: run.model,
+      conversationId: run.conversationId,
+      cache: this.cacheFor(
+        resolved,
+        run.model,
+        run.userId,
+        run.conversationId ?? undefined,
+      ),
       locale: run.locale ?? undefined,
       temperature: run.temperature ?? undefined,
       maxTokens: run.maxTokens ?? undefined,
@@ -444,6 +486,7 @@ export class HarnessService {
           temperature: context.temperature,
           maxTokens: context.maxTokens,
           signal: context.signal,
+          cache: context.cache,
         });
       } catch (error) {
         if (context.signal?.aborted) {
@@ -825,6 +868,7 @@ export class HarnessService {
       sequence: context.nextSequence++,
       role: message.role,
       content: message.content,
+      name: message.name ?? null,
     });
   }
 
@@ -847,6 +891,7 @@ export class HarnessService {
     content: string | null;
     toolCallId: string | null;
     toolCalls: AiToolCall[] | null;
+    name?: string | null;
   }): AiMessage {
     if (row.role === 'assistant') {
       return {
@@ -865,6 +910,7 @@ export class HarnessService {
     return {
       role: row.role === 'user' ? 'user' : 'system',
       content: row.content ?? '',
+      ...(row.name ? { name: row.name } : {}),
     };
   }
 

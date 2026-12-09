@@ -35,6 +35,7 @@ export class AiRunRepositoryAdapter implements AiRunRepository {
         api_format: input.format,
         model: input.model,
         provider_config_id: input.providerConfigId,
+        conversation_id: input.conversationId,
         locale: input.locale,
         temperature: input.temperature,
         max_tokens: input.maxTokens,
@@ -50,6 +51,17 @@ export class AiRunRepositoryAdapter implements AiRunRepository {
     return row ? this.toDomain(row) : null;
   }
 
+  async listByConversation(
+    userId: string,
+    conversationId: string,
+  ): Promise<AiRunRecord[]> {
+    const rows = await this.prisma.ai_runs.findMany({
+      where: { user_id: userId, conversation_id: conversationId },
+      orderBy: { created_at: 'asc' },
+    });
+    return rows.map((row) => this.toDomain(row));
+  }
+
   async update(
     userId: string,
     runId: string,
@@ -62,6 +74,9 @@ export class AiRunRepositoryAdapter implements AiRunRepository {
       data.input_tokens = patch.usage.inputTokens;
       data.output_tokens = patch.usage.outputTokens;
       data.total_tokens = patch.usage.totalTokens;
+      data.cached_input_tokens = patch.usage.cachedInputTokens ?? 0;
+      data.cache_creation_input_tokens =
+        patch.usage.cacheCreationInputTokens ?? 0;
     }
     if (patch.toolCalls !== undefined) data.tool_calls = patch.toolCalls;
     if (patch.finishReason !== undefined) {
@@ -130,6 +145,7 @@ export class AiRunRepositoryAdapter implements AiRunRepository {
       format: row.api_format as AiApiFormat,
       model: row.model,
       providerConfigId: row.provider_config_id,
+      conversationId: row.conversation_id,
       locale: row.locale === 'es' || row.locale === 'en' ? row.locale : null,
       temperature: row.temperature,
       maxTokens: row.max_tokens,
@@ -137,6 +153,8 @@ export class AiRunRepositoryAdapter implements AiRunRepository {
         inputTokens: row.input_tokens,
         outputTokens: row.output_tokens,
         totalTokens: row.total_tokens,
+        cachedInputTokens: row.cached_input_tokens,
+        cacheCreationInputTokens: row.cache_creation_input_tokens,
       },
       toolCalls: row.tool_calls,
       finishReason: row.finish_reason as AiFinishReason | null,

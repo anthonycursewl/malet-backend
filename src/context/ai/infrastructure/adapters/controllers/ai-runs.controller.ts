@@ -172,6 +172,7 @@ export class AiRunsController {
     return {
       messages: dto.messages,
       providerConfigId: dto.providerConfigId,
+      conversationId: dto.conversationId,
       model: dto.model,
       maxTokens: dto.maxTokens,
       temperature: dto.temperature,

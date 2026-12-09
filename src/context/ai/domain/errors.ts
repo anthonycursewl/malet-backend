@@ -10,6 +10,7 @@ export type AiErrorCode =
   | 'AI_MAX_STEPS'
   | 'AI_RUN_NOT_FOUND'
   | 'AI_APPROVAL_NOT_FOUND'
+  | 'AI_CONVERSATION_NOT_FOUND'
   | 'AI_RUN_STATE';
 
 /**

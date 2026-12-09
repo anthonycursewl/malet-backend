@@ -18,6 +18,7 @@ export interface CreateAiRunInput {
   format: AiApiFormat;
   model: string;
   providerConfigId: string | null;
+  conversationId: string | null;
   locale: 'es' | 'en' | null;
   temperature: number | null;
   maxTokens: number | null;
@@ -37,6 +38,10 @@ export interface UpdateAiRunInput {
 export interface AiRunRepository {
   create(input: CreateAiRunInput): Promise<AiRunRecord>;
   get(userId: string, runId: string): Promise<AiRunRecord | null>;
+  listByConversation(
+    userId: string,
+    conversationId: string,
+  ): Promise<AiRunRecord[]>;
   update(
     userId: string,
     runId: string,

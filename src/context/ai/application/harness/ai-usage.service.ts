@@ -32,6 +32,8 @@ export class AiUsageService {
         inputTokens: input.usage.inputTokens,
         outputTokens: input.usage.outputTokens,
         totalTokens: input.usage.totalTokens,
+        cachedInputTokens: input.usage.cachedInputTokens,
+        cacheCreationInputTokens: input.usage.cacheCreationInputTokens,
         toolCalls: input.toolCalls,
         latencyMs: input.latencyMs,
       });

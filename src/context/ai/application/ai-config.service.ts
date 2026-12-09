@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   isAiProviderKind,
+  type AiCacheTtl,
   type AiProviderKind,
 } from 'src/context/ai/domain/types';
 
@@ -59,6 +60,16 @@ export class AiConfigService {
     return this.number('AI_RUN_EVENT_POLL_MS', 1_000, 100, 10_000);
   }
 
+  /** Activa los prefijos estables y los breakpoints de caché de prompt. */
+  get cacheEnabled(): boolean {
+    return this.bool('AI_CACHE_ENABLED', true);
+  }
+
+  /** TTL de los breakpoints efímeros de Anthropic (`5m` por defecto). */
+  get cacheTtl(): AiCacheTtl {
+    return this.text('AI_CACHE_TTL')?.toLowerCase() === '1h' ? '1h' : '5m';
+  }
+
   apiKeyFor(kind: AiProviderKind): string | undefined {
     switch (kind) {
       case 'gemini':
@@ -81,8 +92,9 @@ export class AiConfigService {
     return value?.trim() || undefined;
   }
 
-  private bool(key: string): boolean {
+  private bool(key: string, fallback = false): boolean {
     const value = this.text(key);
+    if (value === undefined) return fallback;
     return value === 'true' || value === '1';
   }
 

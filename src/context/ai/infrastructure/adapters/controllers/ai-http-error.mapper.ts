@@ -38,6 +38,7 @@ export function toAiHttpException(error: unknown): HttpException {
       return new HttpException(body, HttpStatus.PRECONDITION_FAILED);
     case 'AI_RUN_NOT_FOUND':
     case 'AI_APPROVAL_NOT_FOUND':
+    case 'AI_CONVERSATION_NOT_FOUND':
       return new NotFoundException(body);
     case 'AI_RUN_STATE':
       return new HttpException(body, HttpStatus.CONFLICT);

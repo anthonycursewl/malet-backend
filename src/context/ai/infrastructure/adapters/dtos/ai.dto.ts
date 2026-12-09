@@ -12,6 +12,7 @@ import {
   Max,
   MaxLength,
   Min,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
 
@@ -39,6 +40,11 @@ export class AiChatRequestDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(64)
+  conversationId?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(120)
   model?: string;
 
@@ -61,6 +67,56 @@ export class AiChatRequestDto {
   @IsOptional()
   @IsIn(['es', 'en'])
   locale?: 'es' | 'en';
+}
+
+export class AiCreateConversationDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  providerConfigId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  model?: string;
+}
+
+export class AiUpdateConversationDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  title?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  archived?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  providerConfigId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  model?: string;
+}
+
+export class AiListConversationsQueryDto {
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  includeArchived?: 'true' | 'false';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(6)
+  limit?: string;
 }
 
 export class AiApprovalDecisionDto {

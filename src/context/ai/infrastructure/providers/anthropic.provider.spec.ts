@@ -143,6 +143,70 @@ describe('AnthropicProvider', () => {
     });
   });
 
+  it('adds ephemeral cache_control breakpoints and parses cache usage', async () => {
+    global.fetch = jest.fn().mockResolvedValue(
+      response({
+        content: [{ type: 'text', text: 'Hola' }],
+        stop_reason: 'end_turn',
+        usage: {
+          input_tokens: 12,
+          output_tokens: 4,
+          cache_read_input_tokens: 300,
+          cache_creation_input_tokens: 40,
+        },
+      }),
+    );
+
+    const result = await provider().chat({
+      model: 'claude-sonnet-4-5',
+      messages: [
+        { role: 'system', content: 'Sistema estable' },
+        { role: 'user', content: 'Hola' },
+        { role: 'assistant', content: 'Hola!' },
+        { role: 'user', content: 'Siguiente' },
+      ],
+      tools: [
+        {
+          name: 'get_accounts',
+          description: 'List accounts',
+          parameters: { type: 'object', properties: {} },
+        },
+      ],
+      cache: {
+        enabled: true,
+        ttl: '1h',
+        key: 'malet-cache-key',
+        sessionId: 'malet-cache-key',
+      },
+    });
+
+    expect(result.usage).toEqual({
+      inputTokens: 12,
+      outputTokens: 4,
+      totalTokens: 16,
+      cachedInputTokens: 300,
+      cacheCreationInputTokens: 40,
+    });
+
+    const [, init] = (global.fetch as jest.Mock).mock.calls[0];
+    const body = JSON.parse(init.body);
+    expect(body.system).toEqual([
+      {
+        type: 'text',
+        text: 'Sistema estable',
+        cache_control: { type: 'ephemeral', ttl: '1h' },
+      },
+    ]);
+    expect(body.tools[0].cache_control).toEqual({
+      type: 'ephemeral',
+      ttl: '1h',
+    });
+    expect(body.messages[1].content[0].cache_control).toEqual({
+      type: 'ephemeral',
+      ttl: '1h',
+    });
+  });
+
   it('lists models from the Anthropic models endpoint', async () => {
     global.fetch = jest.fn().mockResolvedValue(
       response({

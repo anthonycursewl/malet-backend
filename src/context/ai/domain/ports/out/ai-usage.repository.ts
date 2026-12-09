@@ -10,6 +10,8 @@ export interface AiUsageEventInput {
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
+  cachedInputTokens?: number;
+  cacheCreationInputTokens?: number;
   toolCalls: number;
   latencyMs: number;
 }

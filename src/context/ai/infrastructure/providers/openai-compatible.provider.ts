@@ -21,6 +21,44 @@ function normalizeBaseUrl(value: string): string {
   return value.replace(/\/+$/, '');
 }
 
+/** Proveedores que aceptan `prompt_cache_key` sin romper su contrato. */
+const PROMPT_CACHE_KEY_KINDS: ReadonlySet<AiProviderKind> = new Set([
+  'openai',
+  'openai-compatible',
+  'openrouter',
+  'custom',
+]);
+
+function numberOrUndefined(value: unknown): number | undefined {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+/**
+ * Extrae contadores de caché de los distintos dialectos compatibles con
+ * OpenAI (OpenAI, OpenRouter, DeepSeek, gateways propios).
+ */
+function parseCacheUsage(usage: any): {
+  cachedInputTokens?: number;
+  cacheCreationInputTokens?: number;
+} {
+  const details = usage?.prompt_tokens_details ?? {};
+  const cachedInputTokens =
+    numberOrUndefined(details.cached_tokens) ??
+    numberOrUndefined(usage?.cache_read_input_tokens) ??
+    numberOrUndefined(usage?.prompt_cache_hit_tokens);
+  const cacheCreationInputTokens =
+    numberOrUndefined(details.cache_write_tokens) ??
+    numberOrUndefined(usage?.cache_creation_input_tokens);
+
+  return {
+    ...(cachedInputTokens !== undefined ? { cachedInputTokens } : {}),
+    ...(cacheCreationInputTokens !== undefined
+      ? { cacheCreationInputTokens }
+      : {}),
+  };
+}
+
 function mapFinishReason(
   value: string | null | undefined,
   hasToolCalls: boolean,
@@ -74,6 +112,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       ...(request.maxTokens !== undefined
         ? { max_tokens: request.maxTokens }
         : {}),
+      ...this.cachePayload(request),
     };
 
     const data = await this.post('/chat/completions', payload, request.signal);
@@ -102,9 +141,27 @@ export class OpenAiCompatibleProvider implements LlmProvider {
         inputTokens,
         outputTokens,
         totalTokens: Number(usage.total_tokens ?? inputTokens + outputTokens),
+        ...parseCacheUsage(usage),
       },
       raw: data,
     };
+  }
+
+  /**
+   * OpenAI y la mayoría de gateways cachean prefijos automáticamente. Solo
+   * enviamos la clave estable donde el contrato la acepta; Gemini/OpenCode,
+   * Groq y Ollama usan caché implícita y podrían rechazar campos extra.
+   */
+  private cachePayload(request: LlmRequest): Record<string, unknown> {
+    if (!request.cache?.enabled) return {};
+    const payload: Record<string, unknown> = {};
+    if (PROMPT_CACHE_KEY_KINDS.has(this.kind)) {
+      payload.prompt_cache_key = request.cache.key;
+    }
+    if (this.kind === 'openrouter') {
+      payload.session_id = request.cache.sessionId ?? request.cache.key;
+    }
+    return payload;
   }
 
   async listModels(): Promise<AiModelInfo[]> {

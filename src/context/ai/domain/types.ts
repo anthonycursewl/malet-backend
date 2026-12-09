@@ -44,7 +44,7 @@ export interface AiToolCall {
 }
 
 export type AiMessage =
-  | { role: 'system' | 'user'; content: string }
+  | { role: 'system' | 'user'; content: string; name?: string }
   | { role: 'assistant'; content: string; toolCalls?: AiToolCall[] }
   | { role: 'tool'; toolCallId: string; content: string };
 
@@ -52,6 +52,26 @@ export interface AiUsage {
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
+  /** Tokens servidos desde la caché de prompt (cache read / hit). */
+  cachedInputTokens?: number;
+  /** Tokens escritos en la caché de prompt (Anthropic cache_creation). */
+  cacheCreationInputTokens?: number;
+}
+
+/** TTL soportado por los breakpoints de caché de Anthropic. */
+export type AiCacheTtl = '5m' | '1h';
+
+/**
+ * Directiva de caché de prompt independiente del proveedor. El harness la
+ * calcula una vez por corrida y cada adapter decide cómo materializarla.
+ */
+export interface AiCacheDirective {
+  enabled: boolean;
+  ttl?: AiCacheTtl;
+  /** Clave estable para enrutamiento y prefijos (OpenAI/OpenRouter). */
+  key: string;
+  /** Id de sesión pegajosa (OpenRouter). */
+  sessionId?: string;
 }
 
 export interface AiModelInfo {
@@ -74,6 +94,8 @@ export interface LlmRequest {
   temperature?: number;
   maxTokens?: number;
   signal?: AbortSignal;
+  /** Caché de prompt opcional; los adapters que no la soportan la ignoran. */
+  cache?: AiCacheDirective;
 }
 
 export interface LlmResponse {
@@ -156,6 +178,8 @@ export interface HarnessRunInput {
   userId: string;
   messages: AiMessage[];
   providerConfigId?: string;
+  /** Conversación a la que pertenece la corrida (opcional). */
+  conversationId?: string;
   model?: string;
   temperature?: number;
   maxTokens?: number;

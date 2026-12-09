@@ -18,6 +18,27 @@ function normalizeBaseUrl(value: string): string {
   return value.replace(/\/+$/, '');
 }
 
+function numberOrUndefined(value: unknown): number | undefined {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function parseCacheUsage(usage: any): {
+  cachedInputTokens?: number;
+  cacheCreationInputTokens?: number;
+} {
+  const cachedInputTokens = numberOrUndefined(usage?.cache_read_input_tokens);
+  const cacheCreationInputTokens = numberOrUndefined(
+    usage?.cache_creation_input_tokens,
+  );
+  return {
+    ...(cachedInputTokens !== undefined ? { cachedInputTokens } : {}),
+    ...(cacheCreationInputTokens !== undefined
+      ? { cacheCreationInputTokens }
+      : {}),
+  };
+}
+
 function mapStopReason(
   value: string | null | undefined,
   hasToolCalls: boolean,
@@ -48,20 +69,31 @@ export class AnthropicProvider implements LlmProvider {
   }
 
   async chat(request: LlmRequest): Promise<LlmResponse> {
+    const cacheControl = this.cacheControl(request);
+    const systemPrompt = this.systemPrompt(request.messages);
+    const messages = this.toAnthropicMessages(request.messages);
+    if (cacheControl) this.addHistoryBreakpoint(messages, cacheControl);
+
     const payload = {
       model: request.model || this.config.model,
       max_tokens: request.maxTokens ?? 4096,
-      ...(this.systemPrompt(request.messages)
-        ? { system: this.systemPrompt(request.messages) }
+      ...(systemPrompt
+        ? {
+            system: cacheControl
+              ? [
+                  {
+                    type: 'text',
+                    text: systemPrompt,
+                    cache_control: cacheControl,
+                  },
+                ]
+              : systemPrompt,
+          }
         : {}),
-      messages: this.toAnthropicMessages(request.messages),
+      messages,
       ...(request.tools?.length
         ? {
-            tools: request.tools.map((tool) => ({
-              name: tool.name,
-              description: tool.description,
-              input_schema: tool.parameters,
-            })),
+            tools: this.toAnthropicTools(request.tools, cacheControl),
             tool_choice: { type: 'auto' },
           }
         : {}),
@@ -99,9 +131,51 @@ export class AnthropicProvider implements LlmProvider {
         inputTokens,
         outputTokens,
         totalTokens: inputTokens + outputTokens,
+        ...parseCacheUsage(usage),
       },
       raw: data,
     };
+  }
+
+  private cacheControl(
+    request: LlmRequest,
+  ): { type: 'ephemeral'; ttl?: '1h' } | undefined {
+    if (!request.cache?.enabled) return undefined;
+    return {
+      type: 'ephemeral',
+      ...(request.cache.ttl === '1h' ? { ttl: '1h' as const } : {}),
+    };
+  }
+
+  private toAnthropicTools(
+    tools: NonNullable<LlmRequest['tools']>,
+    cacheControl?: { type: 'ephemeral'; ttl?: '1h' },
+  ): any[] {
+    return tools.map((tool, index) => ({
+      name: tool.name,
+      description: tool.description,
+      input_schema: tool.parameters,
+      ...(cacheControl && index === tools.length - 1
+        ? { cache_control: cacheControl }
+        : {}),
+    }));
+  }
+
+  /**
+   * Marca el final del historial estable con un breakpoint. El último mensaje
+   * suele ser el contexto en vivo o la pregunta nueva; cacheamos hasta el
+   * penúltimo bloque para que el prefijo siga siendo reutilizable.
+   */
+  private addHistoryBreakpoint(
+    messages: Array<{ role: 'user' | 'assistant'; content: any[] }>,
+    cacheControl: { type: 'ephemeral'; ttl?: '1h' },
+  ): void {
+    if (messages.length < 2) return;
+    const target = messages[messages.length - 2];
+    const lastBlock = target.content[target.content.length - 1];
+    if (lastBlock && !lastBlock.cache_control) {
+      lastBlock.cache_control = cacheControl;
+    }
   }
 
   async listModels(): Promise<AiModelInfo[]> {

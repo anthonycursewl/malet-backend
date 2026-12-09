@@ -9,6 +9,11 @@ import {
   type HarnessRunStream,
 } from 'src/context/ai/domain/run';
 import type { AiMessage } from 'src/context/ai/domain/types';
+import {
+  DEFAULT_CONVERSATION_TITLE,
+  deriveConversationTitle,
+  type AiConversationRecord,
+} from 'src/context/ai/domain/conversation';
 import { AiConfigService } from 'src/context/ai/application/ai-config.service';
 import { HarnessService } from 'src/context/ai/application/harness/harness.service';
 import {
@@ -23,6 +28,10 @@ import {
   AI_APPROVAL_REPOSITORY,
   type AiApprovalRepository,
 } from 'src/context/ai/domain/ports/out/ai-approval.repository';
+import {
+  AI_CONVERSATION_REPOSITORY,
+  type AiConversationRepository,
+} from 'src/context/ai/domain/ports/out/ai-conversation.repository';
 import type {
   AiRunDetail,
   AiRunEventsResult,
@@ -66,22 +75,42 @@ export class AiRunsService implements AiRunsUseCase {
     private readonly messages: AiRunMessageRepository,
     @Inject(AI_APPROVAL_REPOSITORY)
     private readonly approvals: AiApprovalRepository,
+    @Inject(AI_CONVERSATION_REPOSITORY)
+    private readonly conversations: AiConversationRepository,
   ) {}
 
   async start(
     userId: string,
     command: AiRunStartCommand,
   ): Promise<HarnessRunStream> {
-    return this.harness.start({
+    const conversation = command.conversationId
+      ? await this.requireConversation(userId, command.conversationId)
+      : null;
+
+    const providerConfigId =
+      command.providerConfigId ?? conversation?.providerConfigId ?? undefined;
+    const model = command.model ?? conversation?.model ?? undefined;
+
+    const stream = await this.harness.start({
       userId,
       messages: this.toMessages(command),
-      providerConfigId: command.providerConfigId,
-      model: command.model,
+      providerConfigId,
+      conversationId: command.conversationId,
+      model,
       maxTokens: command.maxTokens,
       temperature: command.temperature,
       locale: command.locale,
       signal: command.signal,
     });
+
+    if (conversation) {
+      await this.touchConversation(conversation, command, {
+        providerConfigId,
+        model,
+      });
+    }
+
+    return stream;
   }
 
   async run(userId: string, command: AiRunStartCommand): Promise<AiRunDetail> {
@@ -124,7 +153,7 @@ export class AiRunsService implements AiRunsUseCase {
     reason?: string,
     signal?: AbortSignal,
   ): Promise<HarnessRunStream> {
-    return this.harness.resume({
+    const stream = await this.harness.resume({
       userId,
       runId,
       approvalId,
@@ -132,6 +161,15 @@ export class AiRunsService implements AiRunsUseCase {
       reason,
       signal,
     });
+
+    const run = await this.runs.get(userId, runId);
+    if (run?.conversationId) {
+      await this.conversations.update(userId, run.conversationId, {
+        lastMessageAt: new Date(),
+      });
+    }
+
+    return stream;
   }
 
   async resumeToCompletion(
@@ -181,6 +219,46 @@ export class AiRunsService implements AiRunsUseCase {
     }
   }
 
+  private async requireConversation(
+    userId: string,
+    conversationId: string,
+  ): Promise<AiConversationRecord> {
+    const conversation = await this.conversations.get(userId, conversationId);
+    if (!conversation) {
+      throw new AiError(
+        'AI_CONVERSATION_NOT_FOUND',
+        'La conversación no existe o no pertenece al usuario.',
+      );
+    }
+    return conversation;
+  }
+
+  private async touchConversation(
+    conversation: AiConversationRecord,
+    command: AiRunStartCommand,
+    defaults: { providerConfigId?: string; model?: string },
+  ): Promise<void> {
+    const lastUser = [...command.messages]
+      .reverse()
+      .find((message) => message.role === 'user');
+
+    const title =
+      conversation.title === DEFAULT_CONVERSATION_TITLE && lastUser
+        ? deriveConversationTitle(lastUser.content)
+        : undefined;
+
+    await this.conversations.update(conversation.userId, conversation.id, {
+      lastMessageAt: new Date(),
+      ...(title ? { title } : {}),
+      ...(!conversation.providerConfigId && defaults.providerConfigId
+        ? { providerConfigId: defaults.providerConfigId }
+        : {}),
+      ...(!conversation.model && defaults.model
+        ? { model: defaults.model }
+        : {}),
+    });
+  }
+
   private async requireRun(
     userId: string,
     runId: string,
@@ -216,6 +294,7 @@ export class AiRunsService implements AiRunsUseCase {
       format: run.format,
       model: run.model,
       providerConfigId: run.providerConfigId,
+      conversationId: run.conversationId,
       locale: run.locale,
       usage: run.usage,
       toolCalls: run.toolCalls,

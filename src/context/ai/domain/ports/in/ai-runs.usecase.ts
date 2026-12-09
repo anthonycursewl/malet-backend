@@ -22,6 +22,7 @@ export const AI_RUNS_USECASE = Symbol('AI_RUNS_USECASE');
 export interface AiRunStartCommand {
   messages: AiChatMessageInput[];
   providerConfigId?: string;
+  conversationId?: string;
   model?: string;
   maxTokens?: number;
   temperature?: number;
@@ -36,6 +37,7 @@ export interface AiRunStateView {
   format: AiApiFormat;
   model: string;
   providerConfigId: string | null;
+  conversationId: string | null;
   locale: 'es' | 'en' | null;
   usage: AiUsage;
   toolCalls: number;

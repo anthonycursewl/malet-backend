@@ -24,11 +24,14 @@ src/context/ai/
 │   ├── ai-config.service.ts      # Env tipado + defaults
 │   ├── ai-chat.service.ts        # Implementa AiChatUseCase
 │   ├── ai-runs.service.ts        # Corridas persistentes, replay y aprobaciones
+│   ├── ai-conversations.service.ts # CRUD + restauración de chats
+│   ├── ai-run-view.ts            # Vistas compartidas run/mensaje
 │   ├── ai-providers.service.ts   # CRUD BYOK + catálogo
 │   ├── policies/
 │   │   └── ai-url-policy.ts      # Validación de URL base / SSRF
 │   ├── harness/
 │   │   ├── harness.service.ts    # Loop del agente + stream de eventos
+│   │   ├── ai-cache.ts           # Clave/sesión estable de caché
 │   │   ├── provider-registry.service.ts
 │   │   ├── prompt-builder.service.ts
 │   │   ├── tool-registry.service.ts
@@ -72,6 +75,41 @@ El loop termina cuando el modelo responde sin `toolCalls`, cuando se alcanza `AI
 3. `POST /ai/runs/:id/approvals/:approvalId` con `{ decision: "approve" | "reject" }` reanuda el loop. Al aprobar se ejecuta la tool; al rechazar se escribe un resultado de tool con `rejected: true` para que el modelo continúe.
 4. `POST /ai/runs/:id/cancel` aborta la corrida activa y marca el estado `cancelled`.
 5. `GET /ai/runs/:id/events` reproduce los eventos persistidos y sigue leyendo nuevos con keepalive hasta el estado terminal.
+
+### Caché de prompt
+
+El harness calcula una directiva `AiCacheDirective` por corrida con una clave
+estable (`sha256` truncado) derivada de usuario + proveedor + formato +
+conexión + modelo + conversación. El prefijo del prompt es byte-estable:
+
+1. `system` fijo con instrucciones y catálogo de tools.
+2. Historial de conversación.
+3. Mensaje `user` sintético (`name: "ai_context"`) con el contexto en vivo,
+   cerca del final.
+
+Cada adapter materializa la caché según su contrato:
+
+| Proveedor | Comportamiento |
+| --- | --- |
+| OpenAI / OpenAI-compatible | caché automática de prefijos + `prompt_cache_key` |
+| Anthropic nativo | `cache_control: { type: "ephemeral" }` en system, última tool y penúltimo bloque del historial; `ttl: "1h"` opcional |
+| OpenRouter | `prompt_cache_key` + `session_id` para routing pegajoso; `cache_control` cuando el formato es Anthropic |
+| Gemini / OpenCode | caché implícita; solo se mantiene el prefijo estable y se parsea el uso cacheado |
+
+Uso normalizado: `cachedInputTokens` (lectura/hit) y
+`cacheCreationInputTokens` (escritura Anthropic). Se persisten en
+`ai_runs` y `ai_usage_events`, y viajan en `run.completed` / `GET /ai/runs/:id`.
+
+### Conversaciones
+
+`ai_conversations` agrupa corridas para restaurar un chat. Todas las consultas
+se filtran por `user_id`; borrar una conversación conserva sus corridas con
+`conversation_id = NULL` (`ON DELETE SET NULL`).
+
+- Crear una conversación (`POST /ai/conversations`) acepta título, conexión y modelo por defecto.
+- `POST /ai/runs` acepta `conversationId`; la corrida queda vinculada y se actualiza `last_message_at`. Si el título sigue siendo el default, se deriva del primer mensaje del usuario. La conexión/modelo de la conversación se usan como defaults cuando el request no los envía.
+- `GET /ai/conversations/:id` devuelve `conversation`, `runs` (con sus mensajes) y `messages` aplanados en orden para reconstruir la UI.
+- El cliente sigue enviando el historial en `messages`; la conversación es el agrupador persistente y la sesión estable de caché.
 
 ## Añadir una tool
 
@@ -150,6 +188,8 @@ AI_MAX_CONTEXT_CHARS=8000
 AI_MAX_HISTORY_MESSAGES=20
 AI_REQUEST_TIMEOUT_MS=60000
 AI_RUN_EVENT_POLL_MS=1000         # refresco de GET /ai/runs/:id/events
+AI_CACHE_ENABLED=true             # prefijos estables + breakpoints
+AI_CACHE_TTL=5m                   # 5m (default) | 1h
 AI_ALLOW_INSECURE_BASE_URL=false
 AI_ALLOW_PRIVATE_BASE_URL=false
 GEMINI_API_KEY=
@@ -170,6 +210,11 @@ GET    /ai/runs/:id                   # estado + mensajes + aprobaciones pendien
 GET    /ai/runs/:id/events            # replay + tail SSE
 POST   /ai/runs/:id/approvals/:approvalId  # aprobar o rechazar
 POST   /ai/runs/:id/cancel            # cancelar
+GET    /ai/conversations              # listar (incluye ?includeArchived=true)
+POST   /ai/conversations              # crear conversación
+GET    /ai/conversations/:id          # conversación + runs + mensajes
+PATCH  /ai/conversations/:id          # título, archivar, conexión/modelo
+DELETE /ai/conversations/:id          # borrar agrupador
 GET    /ai/models                     # modelos del proveedor activo
 GET    /ai/health
 GET    /ai/providers                  # catálogo + conexiones
@@ -188,12 +233,15 @@ Scopes de API token: `ai:read` y `ai:write`.
 Modelos Prisma añadidos:
 
 - `ai_provider_configs`: conexiones BYOK cifradas.
-- `ai_usage_events`: tokens, tool calls y latencia por ejecución.
-- `ai_runs`: estado, proveedor/formato/modelo, uso acumulado, pasos y log de eventos.
+- `ai_usage_events`: tokens (incluidos caché), tool calls y latencia por ejecución.
+- `ai_runs`: estado, proveedor/formato/modelo, conversación, uso acumulado, pasos y log de eventos.
 - `ai_run_messages`: transcrito ordenado (system/user/assistant/tool) para reanudar.
 - `ai_approvals`: payload de la tool, decisión, resultado y timestamps.
+- `ai_conversations`: agrupador de corridas con título, conexión/modelo, `last_message_at` y `archived_at`.
 
-Migraciones aditivas: `20261209120000_ai_harness`, `20261209130000_ai_api_format` y `20261209140000_ai_runs_approvals`. No tocan tablas existentes. Para aplicarlas:
+Migraciones aditivas: `20261209120000_ai_harness`, `20261209130000_ai_api_format`,
+`20261209140000_ai_runs_approvals` y `20261209150000_ai_cache_conversations`.
+No tocan tablas existentes. Para aplicarlas:
 
 ```bash
 npx prisma migrate deploy
@@ -207,7 +255,7 @@ npx prisma migrate dev
 npx jest src/context/ai --runInBand
 ```
 
-Cubren el loop del harness (tool calls, unknown tool, aprobación, max steps), streaming y persistencia, pausa/reanudación, rechazo, cancelación, el controller SSE, el wiring del módulo, el registro de tools, el cifrado y la política de URLs.
+Cubren el loop del harness (tool calls, unknown tool, aprobación, max steps), streaming y persistencia, pausa/reanudación, rechazo, cancelación, el controller SSE, el wiring del módulo, el registro de tools, el cifrado, la política de URLs, los campos de caché en payloads y parsing de uso, la estabilidad del prefijo, el CRUD de conversaciones, aislamiento por usuario, agrupación de corridas y actualización de títulos.
 
 ## Siguientes pasos
 
