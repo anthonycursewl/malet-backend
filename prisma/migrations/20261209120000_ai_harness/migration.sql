@@ -5,7 +5,6 @@ CREATE TABLE "ai_provider_configs" (
     "id" UUID NOT NULL DEFAULT uuidv7(),
     "user_id" VARCHAR(255) NOT NULL,
     "provider" VARCHAR(40) NOT NULL,
-    "api_format" VARCHAR(16) NOT NULL DEFAULT 'openai',
     "label" VARCHAR(80) NOT NULL,
     "model" VARCHAR(120) NOT NULL,
     "base_url" VARCHAR(500),
