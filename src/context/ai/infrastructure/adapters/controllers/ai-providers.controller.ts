@@ -45,6 +45,7 @@ export class AiProvidersController {
   ) {
     return this.providers.connect(user.userId, {
       provider: dto.provider,
+      format: dto.format,
       label: dto.label,
       apiKey: dto.apiKey,
       model: dto.model,

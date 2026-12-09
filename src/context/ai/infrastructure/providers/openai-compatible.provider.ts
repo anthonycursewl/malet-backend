@@ -1,4 +1,3 @@
-import { AiError } from 'src/context/ai/domain/errors';
 import type {
   AiMessage,
   AiModelInfo,
@@ -13,31 +12,13 @@ import type {
   LlmProvider,
   LlmProviderFactory,
 } from 'src/context/ai/domain/ports/out/llm-provider.port';
-
-const DEFAULT_TIMEOUT_MS = 60_000;
+import {
+  parseJsonObject,
+  requestProviderJson,
+} from 'src/context/ai/infrastructure/providers/provider-http';
 
 function normalizeBaseUrl(value: string): string {
   return value.replace(/\/+$/, '');
-}
-
-function parseJsonObject(value: unknown): Record<string, unknown> {
-  if (!value) return {};
-  if (typeof value === 'object') return value as Record<string, unknown>;
-  if (typeof value !== 'string') return {};
-  try {
-    const parsed = JSON.parse(value);
-    return parsed && typeof parsed === 'object'
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-function parseRetryAfter(value: string | null): number {
-  if (!value) return 60;
-  const seconds = Number(value);
-  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60;
 }
 
 function mapFinishReason(
@@ -59,14 +40,16 @@ function mapFinishReason(
 
 /**
  * Adaptador para cualquier API compatible con OpenAI Chat Completions.
- * Cubre OpenAI, Gemini (endpoint compatible), Anthropic (compatibilidad),
- * OpenRouter, Groq, Ollama y gateways propios.
+ * Cubre OpenAI, Gemini (endpoint compatible), OpenRouter, OpenCode,
+ * Groq, Ollama y gateways propios.
  */
 export class OpenAiCompatibleProvider implements LlmProvider {
-  constructor(
-    readonly kind: AiProviderKind,
-    private readonly config: AiProviderRuntimeConfig,
-  ) {}
+  readonly kind: AiProviderKind;
+  readonly format = 'openai' as const;
+
+  constructor(private readonly config: AiProviderRuntimeConfig) {
+    this.kind = config.kind;
+  }
 
   async chat(request: LlmRequest): Promise<LlmResponse> {
     const payload = {
@@ -184,8 +167,20 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     });
   }
 
+  private headers(): Record<string, string> {
+    return {
+      Authorization: `Bearer ${this.config.apiKey}`,
+      'X-Title': 'Malet',
+      ...this.config.headers,
+    };
+  }
+
   private async get(path: string): Promise<any> {
-    return this.request(path, { method: 'GET' });
+    return requestProviderJson({
+      url: `${normalizeBaseUrl(this.config.baseUrl)}${path}`,
+      headers: this.headers(),
+      timeoutMs: this.config.timeoutMs,
+    });
   }
 
   private async post(
@@ -193,123 +188,21 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     body: unknown,
     signal?: AbortSignal,
   ): Promise<any> {
-    return this.request(path, {
+    return requestProviderJson({
+      url: `${normalizeBaseUrl(this.config.baseUrl)}${path}`,
       method: 'POST',
-      body: JSON.stringify(body),
+      body,
+      headers: this.headers(),
       signal,
+      timeoutMs: this.config.timeoutMs,
     });
-  }
-
-  private async request(
-    path: string,
-    init: RequestInit & { signal?: AbortSignal },
-  ): Promise<any> {
-    const url = `${normalizeBaseUrl(this.config.baseUrl)}${path}`;
-    const controller = new AbortController();
-    const timeout = setTimeout(
-      () => controller.abort(),
-      this.config.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-    );
-    const onAbort = () => controller.abort();
-
-    if (init.signal) {
-      if (init.signal.aborted) controller.abort();
-      else init.signal.addEventListener('abort', onAbort, { once: true });
-    }
-
-    try {
-      const response = await fetch(url, {
-        ...init,
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: `Bearer ${this.config.apiKey}`,
-          'X-Title': 'Malet',
-          ...this.config.headers,
-          ...(init.headers ?? {}),
-        },
-        signal: controller.signal,
-      });
-
-      const data = await this.parseBody(response);
-
-      if (!response.ok) {
-        throw this.toAiError(
-          response.status,
-          data,
-          response.headers.get('retry-after'),
-        );
-      }
-
-      return data;
-    } catch (error) {
-      if (error instanceof AiError) throw error;
-      if ((error as Error)?.name === 'AbortError') {
-        throw new AiError(
-          'AI_UNAVAILABLE',
-          'La solicitud al proveedor de IA tardó demasiado.',
-        );
-      }
-      throw new AiError(
-        'AI_UNAVAILABLE',
-        `No se pudo conectar con el proveedor de IA: ${
-          (error as Error)?.message ?? 'error desconocido'
-        }`,
-      );
-    } finally {
-      clearTimeout(timeout);
-      init.signal?.removeEventListener('abort', onAbort);
-    }
-  }
-
-  private async parseBody(response: Response): Promise<any> {
-    const text = await response.text();
-    if (!text) return {};
-    try {
-      return JSON.parse(text);
-    } catch {
-      return { raw: text };
-    }
-  }
-
-  private toAiError(
-    status: number,
-    data: any,
-    retryAfter: string | null = null,
-  ): AiError {
-    const message =
-      data?.error?.message ??
-      data?.message ??
-      data?.raw ??
-      `Proveedor de IA respondió ${status}`;
-
-    if (status === 401 || status === 403) {
-      return new AiError(
-        'AI_AUTH_FAILED',
-        'La API key del proveedor no es válida o no tiene permisos.',
-      );
-    }
-    if (status === 429) {
-      return new AiError(
-        'AI_RATE_LIMIT',
-        'El proveedor de IA limitó las solicitudes. Espera un momento.',
-        parseRetryAfter(retryAfter),
-      );
-    }
-    if (status === 400 || status === 422) {
-      return new AiError('AI_BAD_REQUEST', String(message));
-    }
-    return new AiError('AI_UNAVAILABLE', String(message));
   }
 }
 
 export class OpenAiCompatibleProviderFactory implements LlmProviderFactory {
-  constructor(readonly kind: AiProviderKind) {}
+  readonly format = 'openai' as const;
 
   create(config: AiProviderRuntimeConfig): LlmProvider {
-    return new OpenAiCompatibleProvider(this.kind, {
-      ...config,
-      kind: this.kind,
-    });
+    return new OpenAiCompatibleProvider(config);
   }
 }

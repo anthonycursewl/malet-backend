@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AiError } from 'src/context/ai/domain/errors';
 import type {
+  AiApiFormat,
   AiModelInfo,
   AiProviderCatalogItem,
   AiProviderConfigWithSecret,
@@ -27,7 +28,10 @@ export const AI_PROVIDER_CATALOG: AiProviderCatalogItem[] = [
   {
     kind: 'openai',
     label: 'OpenAI',
-    description: 'Modelos GPT con tool calling y streaming.',
+    description: 'Modelos GPT con tool calling.',
+    formats: ['openai'],
+    defaultFormat: 'openai',
+    baseUrls: { openai: 'https://api.openai.com/v1' },
     defaultBaseUrl: 'https://api.openai.com/v1',
     defaultModel: 'gpt-4.1-mini',
     docsUrl: 'https://platform.openai.com/api-keys',
@@ -37,6 +41,11 @@ export const AI_PROVIDER_CATALOG: AiProviderCatalogItem[] = [
     kind: 'gemini',
     label: 'Google Gemini',
     description: 'Gemini a través de su endpoint compatible con OpenAI.',
+    formats: ['openai'],
+    defaultFormat: 'openai',
+    baseUrls: {
+      openai: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    },
     defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     defaultModel: 'gemini-2.5-flash',
     docsUrl: 'https://aistudio.google.com/apikey',
@@ -45,25 +54,68 @@ export const AI_PROVIDER_CATALOG: AiProviderCatalogItem[] = [
   {
     kind: 'anthropic',
     label: 'Anthropic',
-    description: 'Claude a través de su capa compatible con OpenAI.',
+    description: 'Claude con la API nativa de Messages.',
+    formats: ['anthropic', 'openai'],
+    defaultFormat: 'anthropic',
+    baseUrls: {
+      anthropic: 'https://api.anthropic.com/v1',
+      openai: 'https://api.anthropic.com/v1',
+    },
     defaultBaseUrl: 'https://api.anthropic.com/v1',
     defaultModel: 'claude-sonnet-4-5',
+    defaultModels: {
+      anthropic: 'claude-sonnet-4-5',
+      openai: 'claude-sonnet-4-5',
+    },
     docsUrl: 'https://console.anthropic.com/settings/keys',
     supportsTools: true,
   },
   {
     kind: 'openrouter',
     label: 'OpenRouter',
-    description: 'Un solo endpoint para cientos de modelos.',
+    description: 'Cientos de modelos con un solo endpoint.',
+    formats: ['openai', 'anthropic'],
+    defaultFormat: 'openai',
+    baseUrls: {
+      openai: 'https://openrouter.ai/api/v1',
+      anthropic: 'https://openrouter.ai/api/v1',
+    },
     defaultBaseUrl: 'https://openrouter.ai/api/v1',
     defaultModel: 'openai/gpt-4.1-mini',
+    defaultModels: {
+      openai: 'openai/gpt-4.1-mini',
+      anthropic: 'anthropic/claude-sonnet-4.5',
+    },
     docsUrl: 'https://openrouter.ai/keys',
+    supportsTools: true,
+  },
+  {
+    kind: 'opencode',
+    label: 'OpenCode',
+    description:
+      'OpenCode Console (Zen): GPT, Claude, Gemini, DeepSeek, Kimi y más.',
+    formats: ['openai', 'anthropic'],
+    defaultFormat: 'openai',
+    baseUrls: {
+      openai: 'https://opencode.ai/inference/openai/v1',
+      anthropic: 'https://opencode.ai/inference/anthropic/v1',
+    },
+    defaultBaseUrl: 'https://opencode.ai/inference/openai/v1',
+    defaultModel: 'gpt-6-luna',
+    defaultModels: {
+      openai: 'gpt-6-luna',
+      anthropic: 'claude-sonnet-4-6',
+    },
+    docsUrl: 'https://opencode.ai/console',
     supportsTools: true,
   },
   {
     kind: 'groq',
     label: 'Groq',
     description: 'Inferencia rápida con modelos abiertos.',
+    formats: ['openai'],
+    defaultFormat: 'openai',
+    baseUrls: { openai: 'https://api.groq.com/openai/v1' },
     defaultBaseUrl: 'https://api.groq.com/openai/v1',
     defaultModel: 'llama-3.3-70b-versatile',
     docsUrl: 'https://console.groq.com/keys',
@@ -73,6 +125,9 @@ export const AI_PROVIDER_CATALOG: AiProviderCatalogItem[] = [
     kind: 'ollama',
     label: 'Ollama',
     description: 'Modelos locales o self-hosted.',
+    formats: ['openai'],
+    defaultFormat: 'openai',
+    baseUrls: { openai: 'http://localhost:11434/v1' },
     defaultBaseUrl: 'http://localhost:11434/v1',
     defaultModel: 'llama3.2',
     docsUrl: 'https://ollama.com',
@@ -83,6 +138,9 @@ export const AI_PROVIDER_CATALOG: AiProviderCatalogItem[] = [
     kind: 'openai-compatible',
     label: 'OpenAI-compatible',
     description: 'Cualquier gateway compatible con Chat Completions.',
+    formats: ['openai', 'anthropic'],
+    defaultFormat: 'openai',
+    baseUrls: {},
     defaultBaseUrl: '',
     defaultModel: 'gpt-4o-mini',
     docsUrl: '',
@@ -94,6 +152,7 @@ export const AI_PROVIDER_CATALOG: AiProviderCatalogItem[] = [
 export interface ResolvedProvider {
   provider: LlmProvider;
   kind: AiProviderKind;
+  format: AiApiFormat;
   model: string;
   configId: string | null;
   source: 'user' | 'platform';
@@ -101,7 +160,7 @@ export interface ResolvedProvider {
 
 @Injectable()
 export class ProviderRegistryService {
-  private readonly factories = new Map<AiProviderKind, LlmProviderFactory>();
+  private readonly factories = new Map<AiApiFormat, LlmProviderFactory>();
 
   constructor(
     @Inject(AI_PROVIDER_CONFIG_REPOSITORY)
@@ -113,7 +172,7 @@ export class ProviderRegistryService {
     private readonly config: AiConfigService,
   ) {
     for (const factory of factories) {
-      this.factories.set(factory.kind, factory);
+      this.factories.set(factory.format, factory);
     }
   }
 
@@ -186,7 +245,11 @@ export class ProviderRegistryService {
 
   private fromConfig(config: AiProviderConfigWithSecret): ResolvedProvider {
     const catalog = this.getCatalogItem(config.provider);
-    const baseUrl = config.baseUrl || catalog?.defaultBaseUrl || '';
+    const baseUrl =
+      config.baseUrl ||
+      catalog?.baseUrls[config.format] ||
+      catalog?.defaultBaseUrl ||
+      '';
     if (!baseUrl) {
       throw new AiError(
         'AI_NOT_CONFIGURED',
@@ -197,6 +260,7 @@ export class ProviderRegistryService {
     const apiKey = this.cipher.decrypt(config.secret);
     const provider = this.createProvider({
       kind: config.provider,
+      format: config.format,
       apiKey,
       baseUrl,
       model: config.model,
@@ -206,6 +270,7 @@ export class ProviderRegistryService {
     return {
       provider,
       kind: config.provider,
+      format: config.format,
       model: config.model,
       configId: config.id,
       source: 'user',
@@ -214,8 +279,9 @@ export class ProviderRegistryService {
 
   private platformFallback(): ResolvedProvider {
     const kind = this.config.defaultProvider;
-    const model = this.config.defaultModel;
     const catalog = this.getCatalogItem(kind);
+    const format = catalog?.defaultFormat ?? 'openai';
+    const model = catalog?.defaultModels?.[format] ?? this.config.defaultModel;
     const apiKey = this.config.platformApiKey || this.config.apiKeyFor(kind);
 
     if (!apiKey) {
@@ -226,7 +292,10 @@ export class ProviderRegistryService {
     }
 
     const baseUrl =
-      this.config.platformBaseUrl || catalog?.defaultBaseUrl || '';
+      this.config.platformBaseUrl ||
+      catalog?.baseUrls[format] ||
+      catalog?.defaultBaseUrl ||
+      '';
     if (!baseUrl) {
       throw new AiError(
         'AI_NOT_CONFIGURED',
@@ -237,12 +306,14 @@ export class ProviderRegistryService {
     return {
       provider: this.createProvider({
         kind,
+        format,
         apiKey,
         baseUrl,
         model,
         timeoutMs: this.config.requestTimeoutMs,
       }),
       kind,
+      format,
       model,
       configId: null,
       source: 'platform',
@@ -251,12 +322,11 @@ export class ProviderRegistryService {
 
   private createProvider(config: AiProviderRuntimeConfig): LlmProvider {
     const factory =
-      this.factories.get(config.kind) ??
-      this.factories.get('openai-compatible');
+      this.factories.get(config.format) ?? this.factories.get('openai');
     if (!factory) {
       throw new AiError(
         'AI_NOT_CONFIGURED',
-        `El proveedor ${config.kind} no está soportado.`,
+        `El formato ${config.format} no está soportado.`,
       );
     }
     return factory.create(config);

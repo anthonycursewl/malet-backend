@@ -14,6 +14,7 @@ import { AiProviderConfigRepositoryAdapter } from 'src/context/ai/infrastructure
 import { AiUsageRepositoryAdapter } from 'src/context/ai/infrastructure/persistence/ai-usage.repository.adapter';
 import { AesSecretCipherAdapter } from 'src/context/ai/infrastructure/crypto/aes-secret-cipher.adapter';
 import { OpenAiCompatibleProviderFactory } from 'src/context/ai/infrastructure/providers/openai-compatible.provider';
+import { AnthropicProviderFactory } from 'src/context/ai/infrastructure/providers/anthropic.provider';
 import { AiChatController } from 'src/context/ai/infrastructure/adapters/controllers/ai-chat.controller';
 import { AiProvidersController } from 'src/context/ai/infrastructure/adapters/controllers/ai-providers.controller';
 import { ProviderRegistryService } from 'src/context/ai/application/harness/provider-registry.service';
@@ -29,16 +30,6 @@ import { GetAccountsTool } from 'src/context/ai/application/tools/get-accounts.t
 import { GetSubscriptionsTool } from 'src/context/ai/application/tools/get-subscriptions.tool';
 import { GetUpcomingChargesTool } from 'src/context/ai/application/tools/get-upcoming-charges.tool';
 import { SearchNotesTool } from 'src/context/ai/application/tools/search-notes.tool';
-
-const OPENAI_COMPATIBLE_KINDS = [
-  'openai',
-  'gemini',
-  'anthropic',
-  'openrouter',
-  'groq',
-  'ollama',
-  'openai-compatible',
-] as const;
 
 @Module({
   imports: [PrismaModule, WalletModule, SubscriptionsModule, NotesModule],
@@ -58,10 +49,10 @@ const OPENAI_COMPATIBLE_KINDS = [
     },
     {
       provide: LLM_PROVIDER_FACTORY,
-      useFactory: () =>
-        OPENAI_COMPATIBLE_KINDS.map(
-          (kind) => new OpenAiCompatibleProviderFactory(kind),
-        ),
+      useFactory: () => [
+        new OpenAiCompatibleProviderFactory(),
+        new AnthropicProviderFactory(),
+      ],
     },
     GetAccountsTool,
     GetSubscriptionsTool,

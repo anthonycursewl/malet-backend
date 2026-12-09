@@ -1,4 +1,5 @@
 import type {
+  AiApiFormat,
   AiModelInfo,
   AiProviderKind,
   AiProviderRuntimeConfig,
@@ -9,9 +10,10 @@ import type {
 
 export const LLM_PROVIDER_FACTORY = Symbol('LLM_PROVIDER_FACTORY');
 
-/** Contrato que implementa cada proveedor (OpenAI-compatible, Gemini, etc.). */
+/** Contrato que implementa cada proveedor (OpenAI-compatible, Anthropic, etc.). */
 export interface LlmProvider {
   readonly kind: AiProviderKind;
+  readonly format: AiApiFormat;
   chat(request: LlmRequest): Promise<LlmResponse>;
   listModels(): Promise<AiModelInfo[]>;
   testConnection(): Promise<AiProviderTestResult>;
@@ -19,6 +21,6 @@ export interface LlmProvider {
 
 /** Fábrica que construye un proveedor con credenciales de un usuario. */
 export interface LlmProviderFactory {
-  readonly kind: AiProviderKind;
+  readonly format: AiApiFormat;
   create(config: AiProviderRuntimeConfig): LlmProvider;
 }

@@ -94,14 +94,26 @@ Las tools reciben `userId` y deben filtrar siempre por él. No reciben Prisma po
 
 ## Añadir un proveedor
 
-El adapter `OpenAiCompatibleProvider` cubre OpenAI, Gemini (endpoint compatible), Anthropic (compatibilidad), OpenRouter, Groq, Ollama y gateways propios.
+El adapter `OpenAiCompatibleProvider` cubre el formato **OpenAI Chat Completions** (`/chat/completions`). El `AnthropicProvider` cubre el formato **Anthropic Messages** (`/messages`).
+
+| Proveedor | Formato OpenAI | Formato Anthropic |
+| --- | --- | --- |
+| OpenAI | `https://api.openai.com/v1` | — |
+| Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | — |
+| Anthropic | compatibilidad | `https://api.anthropic.com/v1` |
+| OpenRouter | `https://openrouter.ai/api/v1` | `https://openrouter.ai/api/v1` |
+| OpenCode | `https://opencode.ai/inference/openai/v1` | `https://opencode.ai/inference/anthropic/v1` |
+| Groq | `https://api.groq.com/openai/v1` | — |
+| Ollama | `http://localhost:11434/v1` | — |
+
+Cada conexión guarda `api_format` (`openai` o `anthropic`). El catálogo define qué formatos acepta cada proveedor y la UI solo muestra esos.
 
 Para un proveedor con protocolo distinto:
 
 1. Implementa `LlmProvider` (`chat`, `listModels`, `testConnection`).
-2. Implementa `LlmProviderFactory` para construir el adapter con `apiKey`, `baseUrl`, `model` y `timeoutMs`.
-3. Añade la factory a `LLM_PROVIDER_FACTORY` en `ai.module.ts`.
-4. Añade su entrada en `AI_PROVIDER_CATALOG` con `defaultBaseUrl`, `defaultModel`, docs y capabilities.
+2. Implementa `LlmProviderFactory` para construir el adapter con `apiKey`, `baseUrl`, `model`, `format` y `timeoutMs`.
+3. Añade la factory a `LLM_PROVIDER_FACTORY` en `ai.module.ts`. Se indexa por `format` (`openai` o `anthropic`).
+4. Añade su entrada en `AI_PROVIDER_CATALOG` con `formats`, `defaultFormat`, `baseUrls`, `defaultModel`, docs y capabilities.
 
 El harness no cambia.
 

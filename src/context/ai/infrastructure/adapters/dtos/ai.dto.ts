@@ -69,6 +69,10 @@ export class AiConnectProviderDto {
   @MaxLength(80)
   label?: string;
 
+  @IsOptional()
+  @IsIn(['openai', 'anthropic'])
+  format?: 'openai' | 'anthropic';
+
   @IsString()
   @MaxLength(500)
   apiKey: string;
@@ -93,6 +97,10 @@ export class AiUpdateProviderDto {
   @IsString()
   @MaxLength(80)
   label?: string;
+
+  @IsOptional()
+  @IsIn(['openai', 'anthropic'])
+  format?: 'openai' | 'anthropic';
 
   @IsOptional()
   @IsString()

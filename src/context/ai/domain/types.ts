@@ -6,6 +6,7 @@ export const AI_PROVIDER_KINDS = [
   'gemini',
   'anthropic',
   'openrouter',
+  'opencode',
   'groq',
   'ollama',
   'custom',
@@ -13,8 +14,16 @@ export const AI_PROVIDER_KINDS = [
 
 export type AiProviderKind = (typeof AI_PROVIDER_KINDS)[number];
 
+export const AI_API_FORMATS = ['openai', 'anthropic'] as const;
+
+export type AiApiFormat = (typeof AI_API_FORMATS)[number];
+
 export function isAiProviderKind(value: string): value is AiProviderKind {
   return (AI_PROVIDER_KINDS as readonly string[]).includes(value);
+}
+
+export function isAiApiFormat(value: string): value is AiApiFormat {
+  return (AI_API_FORMATS as readonly string[]).includes(value);
 }
 
 export type AiFinishReason =
@@ -76,6 +85,7 @@ export interface LlmResponse {
 
 export interface AiProviderRuntimeConfig {
   kind: AiProviderKind;
+  format: AiApiFormat;
   apiKey: string;
   baseUrl: string;
   model: string;
@@ -94,6 +104,7 @@ export interface AiProviderConfig {
   id: string;
   userId: string;
   provider: AiProviderKind;
+  format: AiApiFormat;
   label: string;
   model: string;
   baseUrl: string | null;
@@ -111,8 +122,12 @@ export interface AiProviderCatalogItem {
   kind: AiProviderKind;
   label: string;
   description: string;
+  formats: AiApiFormat[];
+  defaultFormat: AiApiFormat;
+  baseUrls: Partial<Record<AiApiFormat, string>>;
   defaultBaseUrl: string;
   defaultModel: string;
+  defaultModels?: Partial<Record<AiApiFormat, string>>;
   docsUrl: string;
   requiresBaseUrl?: boolean;
   supportsTools: boolean;

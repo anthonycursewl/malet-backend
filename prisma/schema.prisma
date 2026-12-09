@@ -908,8 +908,10 @@ model ip_blocks {
 model ai_provider_configs {
   id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   user_id            String    @db.VarChar(255)
-  /// openai | gemini | anthropic | openrouter | groq | ollama | openai-compatible
+  /// openai | gemini | anthropic | openrouter | opencode | groq | ollama | openai-compatible
   provider           String    @db.VarChar(40)
+  /// openai | anthropic
+  api_format         String    @default("openai") @db.VarChar(16)
   label              String    @db.VarChar(80)
   model              String    @db.VarChar(120)
   base_url           String?   @db.VarChar(500)

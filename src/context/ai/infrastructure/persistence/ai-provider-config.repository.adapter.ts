@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { ai_provider_configs } from '@prisma/client';
 import { PrismaService } from 'src/prisma.service';
 import type {
+  AiApiFormat,
   AiProviderConfig,
   AiProviderConfigWithSecret,
   AiProviderKind,
@@ -49,6 +50,7 @@ export class AiProviderConfigRepositoryAdapter implements AiProviderConfigReposi
         data: {
           user_id: input.userId,
           provider: input.provider,
+          api_format: input.format,
           label: input.label,
           model: input.model,
           base_url: input.baseUrl,
@@ -81,6 +83,7 @@ export class AiProviderConfigRepositoryAdapter implements AiProviderConfigReposi
         where: { id, user_id: userId, deleted_at: null },
         data: {
           ...(input.label !== undefined ? { label: input.label } : {}),
+          ...(input.format !== undefined ? { api_format: input.format } : {}),
           ...(input.model !== undefined ? { model: input.model } : {}),
           ...(input.baseUrl !== undefined ? { base_url: input.baseUrl } : {}),
           ...(input.isDefault !== undefined
@@ -126,6 +129,7 @@ export class AiProviderConfigRepositoryAdapter implements AiProviderConfigReposi
       id: row.id,
       userId: row.user_id,
       provider: row.provider as AiProviderKind,
+      format: row.api_format as AiApiFormat,
       label: row.label,
       model: row.model,
       baseUrl: row.base_url,

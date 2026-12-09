@@ -7,7 +7,9 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {
+  isAiApiFormat,
   isAiProviderKind,
+  type AiApiFormat,
   type AiProviderConfig,
   type AiProviderConfigWithSecret,
   type AiProviderKind,
@@ -59,21 +61,25 @@ export class AiProvidersService implements AiProvidersUseCase {
     input: ConnectProviderInput,
   ): Promise<AiProviderConfig> {
     const provider = this.assertProvider(input.provider);
+    const format = this.resolveFormat(provider, input.format);
     const apiKey = this.requireApiKey(input.apiKey);
-    const model = input.model?.trim() || this.defaultModelFor(provider);
+    const model = input.model?.trim() || this.defaultModelFor(provider, format);
     const baseUrl = this.urlPolicy.resolve(
       provider,
       input.baseUrl,
-      this.defaultBaseUrlFor(provider),
+      this.defaultBaseUrlFor(provider, format),
     );
-    const label = input.label?.trim() || this.labelFor(provider);
     const existing = await this.configs.list(userId);
-    this.assertLabelAvailable(existing, label);
+    const label = this.uniqueLabel(
+      existing,
+      input.label?.trim() || this.labelFor(provider),
+    );
     const isDefault = input.isDefault === true || existing.length === 0;
 
     const created = await this.configs.create({
       userId,
       provider,
+      format,
       label,
       model,
       baseUrl,
@@ -91,6 +97,7 @@ export class AiProvidersService implements AiProvidersUseCase {
     const current = await this.getOrThrow(userId, id);
     const apiKey =
       input.apiKey !== undefined ? this.requireApiKey(input.apiKey) : undefined;
+
     if (input.label !== undefined && !input.label.trim()) {
       throw new BadRequestException('El nombre no puede estar vacío.');
     }
@@ -101,18 +108,42 @@ export class AiProvidersService implements AiProvidersUseCase {
       const existing = await this.configs.list(userId);
       this.assertLabelAvailable(existing, input.label.trim(), id);
     }
-    const baseUrl =
-      input.baseUrl !== undefined
-        ? this.urlPolicy.resolve(
-            current.provider,
-            input.baseUrl,
-            this.defaultBaseUrlFor(current.provider),
-          )
-        : undefined;
+
+    const format =
+      input.format !== undefined
+        ? this.resolveFormat(current.provider, input.format)
+        : current.format;
+    const formatChanged = format !== current.format;
+    const model =
+      input.model !== undefined
+        ? input.model.trim()
+        : formatChanged
+          ? this.defaultModelFor(current.provider, format)
+          : undefined;
+
+    let baseUrl: string | undefined;
+    if (input.baseUrl !== undefined) {
+      baseUrl = this.urlPolicy.resolve(
+        current.provider,
+        input.baseUrl,
+        current.baseUrl || this.defaultBaseUrlFor(current.provider, format),
+      );
+    } else if (formatChanged) {
+      baseUrl =
+        this.defaultBaseUrlFor(current.provider, format) ||
+        current.baseUrl ||
+        undefined;
+      if (!baseUrl) {
+        throw new BadRequestException(
+          'La URL base es obligatoria para este formato.',
+        );
+      }
+    }
 
     const updated = await this.configs.update(userId, id, {
       ...(input.label !== undefined ? { label: input.label.trim() } : {}),
-      ...(input.model !== undefined ? { model: input.model.trim() } : {}),
+      ...(model !== undefined ? { model } : {}),
+      ...(input.format !== undefined ? { format } : {}),
       ...(baseUrl !== undefined ? { baseUrl } : {}),
       ...(input.isDefault !== undefined ? { isDefault: input.isDefault } : {}),
       ...(apiKey ? { secret: this.encryptApiKey(apiKey) } : {}),
@@ -182,6 +213,20 @@ export class AiProvidersService implements AiProvidersUseCase {
     return value;
   }
 
+  private resolveFormat(provider: AiProviderKind, value?: string): AiApiFormat {
+    const catalog = this.providers.getCatalogItem(provider);
+    if (!catalog) {
+      throw new BadRequestException(`Proveedor no soportado: ${provider}`);
+    }
+    const raw = value?.trim() || catalog.defaultFormat;
+    if (!isAiApiFormat(raw) || !catalog.formats.includes(raw)) {
+      throw new BadRequestException(
+        `El proveedor ${catalog.label} no soporta el formato ${raw}.`,
+      );
+    }
+    return raw;
+  }
+
   private requireApiKey(value: string | undefined): string {
     const apiKey = value?.trim();
     if (!apiKey) {
@@ -221,19 +266,38 @@ export class AiProvidersService implements AiProvidersUseCase {
     }
   }
 
+  private uniqueLabel(configs: AiProviderConfig[], base: string): string {
+    const taken = new Set(configs.map((config) => config.label.toLowerCase()));
+    if (!taken.has(base.toLowerCase())) return base;
+    for (let index = 2; index < 100; index += 1) {
+      const candidate = `${base} ${index}`;
+      if (!taken.has(candidate.toLowerCase())) return candidate;
+    }
+    return `${base} ${Date.now()}`;
+  }
+
   private labelFor(provider: AiProviderKind): string {
     return this.providers.getCatalogItem(provider)?.label ?? 'Proveedor de IA';
   }
 
-  private defaultModelFor(provider: AiProviderKind): string {
+  private defaultModelFor(
+    provider: AiProviderKind,
+    format: AiApiFormat,
+  ): string {
+    const catalog = this.providers.getCatalogItem(provider);
     return (
-      this.providers.getCatalogItem(provider)?.defaultModel ??
+      catalog?.defaultModels?.[format] ??
+      catalog?.defaultModel ??
       this.config.defaultModel
     );
   }
 
-  private defaultBaseUrlFor(provider: AiProviderKind): string {
-    return this.providers.getCatalogItem(provider)?.defaultBaseUrl ?? '';
+  private defaultBaseUrlFor(
+    provider: AiProviderKind,
+    format: AiApiFormat,
+  ): string {
+    const catalog = this.providers.getCatalogItem(provider);
+    return catalog?.baseUrls[format] ?? catalog?.defaultBaseUrl ?? '';
   }
 
   private toPublic(config: AiProviderConfigWithSecret): AiProviderConfig {

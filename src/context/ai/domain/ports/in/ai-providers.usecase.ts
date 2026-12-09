@@ -9,6 +9,7 @@ export const AI_PROVIDERS_USECASE = Symbol('AI_PROVIDERS_USECASE');
 
 export interface ConnectProviderInput {
   provider: string;
+  format?: string;
   label: string;
   apiKey: string;
   model: string;
@@ -21,6 +22,7 @@ export interface UpdateProviderInput {
   apiKey?: string;
   model?: string;
   baseUrl?: string;
+  format?: string;
   isDefault?: boolean;
 }
 

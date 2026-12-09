@@ -1,4 +1,5 @@
 import type {
+  AiApiFormat,
   AiProviderConfig,
   AiProviderConfigWithSecret,
   AiProviderKind,
@@ -12,6 +13,7 @@ export const AI_PROVIDER_CONFIG_REPOSITORY = Symbol(
 export interface CreateAiProviderConfigInput {
   userId: string;
   provider: AiProviderKind;
+  format: AiApiFormat;
   label: string;
   model: string;
   baseUrl: string | null;
@@ -23,6 +25,7 @@ export interface UpdateAiProviderConfigInput {
   label?: string;
   model?: string;
   baseUrl?: string | null;
+  format?: AiApiFormat;
   isDefault?: boolean;
   secret?: EncryptedSecret;
 }
