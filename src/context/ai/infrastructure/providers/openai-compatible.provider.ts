@@ -108,7 +108,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
   }
 
   async listModels(): Promise<AiModelInfo[]> {
-    const data = await this.get('/models');
+    const data = await this.getModels();
     const models = Array.isArray(data?.data) ? data.data : [];
     return models
       .map((model: any) => ({
@@ -175,9 +175,13 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     };
   }
 
-  private async get(path: string): Promise<any> {
+  private async getModels(): Promise<any> {
+    const url =
+      this.config.kind === 'opencode'
+        ? 'https://opencode.ai/inference/v1/models'
+        : `${normalizeBaseUrl(this.config.baseUrl)}/models`;
     return requestProviderJson({
-      url: `${normalizeBaseUrl(this.config.baseUrl)}${path}`,
+      url,
       headers: this.headers(),
       timeoutMs: this.config.timeoutMs,
     });
