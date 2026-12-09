@@ -1,0 +1,162 @@
+/** Tipos del core del harness de IA. No dependen de Nest ni de Prisma. */
+
+export const AI_PROVIDER_KINDS = [
+  'openai-compatible',
+  'openai',
+  'gemini',
+  'anthropic',
+  'openrouter',
+  'groq',
+  'ollama',
+  'custom',
+] as const;
+
+export type AiProviderKind = (typeof AI_PROVIDER_KINDS)[number];
+
+export function isAiProviderKind(value: string): value is AiProviderKind {
+  return (AI_PROVIDER_KINDS as readonly string[]).includes(value);
+}
+
+export type AiFinishReason =
+  | 'stop'
+  | 'tool_calls'
+  | 'length'
+  | 'content_filter'
+  | 'approval_required'
+  | 'error';
+
+export type JsonSchema = Record<string, unknown>;
+
+export interface AiToolCall {
+  id: string;
+  name: string;
+  arguments: Record<string, unknown>;
+}
+
+export type AiMessage =
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string; toolCalls?: AiToolCall[] }
+  | { role: 'tool'; toolCallId: string; content: string };
+
+export interface AiUsage {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+}
+
+export interface AiModelInfo {
+  id: string;
+  name?: string;
+  contextWindow?: number;
+  supportsTools?: boolean;
+}
+
+export interface AiToolSchema {
+  name: string;
+  description: string;
+  parameters: JsonSchema;
+}
+
+export interface LlmRequest {
+  model: string;
+  messages: AiMessage[];
+  tools?: AiToolSchema[];
+  temperature?: number;
+  maxTokens?: number;
+  signal?: AbortSignal;
+}
+
+export interface LlmResponse {
+  text: string;
+  toolCalls: AiToolCall[];
+  finishReason: AiFinishReason;
+  usage: AiUsage;
+  raw?: unknown;
+}
+
+export interface AiProviderRuntimeConfig {
+  kind: AiProviderKind;
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+}
+
+export interface EncryptedSecret {
+  ciphertext: string;
+  iv: string;
+  tag: string;
+  last4: string;
+}
+
+export interface AiProviderConfig {
+  id: string;
+  userId: string;
+  provider: AiProviderKind;
+  label: string;
+  model: string;
+  baseUrl: string | null;
+  isDefault: boolean;
+  apiKeyLast4: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface AiProviderConfigWithSecret extends AiProviderConfig {
+  secret: EncryptedSecret;
+}
+
+export interface AiProviderCatalogItem {
+  kind: AiProviderKind;
+  label: string;
+  description: string;
+  defaultBaseUrl: string;
+  defaultModel: string;
+  docsUrl: string;
+  requiresBaseUrl?: boolean;
+  supportsTools: boolean;
+}
+
+export interface AiProviderTestResult {
+  ok: boolean;
+  models?: AiModelInfo[];
+  error?: string;
+}
+
+export interface HarnessToolStep {
+  type: 'tool';
+  name: string;
+  status: 'ok' | 'error';
+  durationMs: number;
+  input?: unknown;
+  output?: unknown;
+  error?: string;
+}
+
+export interface HarnessRunInput {
+  userId: string;
+  messages: AiMessage[];
+  providerConfigId?: string;
+  model?: string;
+  temperature?: number;
+  maxTokens?: number;
+  locale?: 'es' | 'en';
+  signal?: AbortSignal;
+  approveTool?: (call: AiToolCall) => Promise<boolean>;
+}
+
+export interface HarnessRunResult {
+  runId: string;
+  content: string;
+  provider: AiProviderKind;
+  model: string;
+  usage: AiUsage;
+  finishReason: AiFinishReason;
+  steps: HarnessToolStep[];
+  pendingApprovals?: AiToolCall[];
+}
+
+export interface AiChatResult extends HarnessRunResult {
+  createdAt: Date;
+}

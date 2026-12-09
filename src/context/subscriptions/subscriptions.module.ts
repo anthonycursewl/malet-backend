@@ -21,5 +21,6 @@ import { SUBSCRIPTIONS_USECASE } from './domain/ports/in/subscriptions.usecase';
       useClass: SubscriptionsService,
     },
   ],
+  exports: [SUBSCRIPTIONS_USECASE],
 })
 export class SubscriptionsModule {}

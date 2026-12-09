@@ -47,6 +47,8 @@ model user {
   note_private_shares_created  note_private_shares[] @relation("note_private_share_creator")
   note_private_shares_received note_private_shares[] @relation("note_private_share_recipient")
   api_tokens                api_tokens[]
+  ai_provider_configs       ai_provider_configs[]
+  ai_usage_events           ai_usage_events[]
 
   @@index([deleted_at])
 }
@@ -899,4 +901,50 @@ model ip_blocks {
 
   @@unique([scope, value_hash])
   @@index([active, expires_at])
+}
+
+/// Conexiones BYOK del usuario. La API key se guarda cifrada con AES-256-GCM
+/// y nunca se devuelve al cliente; solo el sufijo de 4 caracteres.
+model ai_provider_configs {
+  id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  user_id            String    @db.VarChar(255)
+  /// openai | gemini | anthropic | openrouter | groq | ollama | openai-compatible
+  provider           String    @db.VarChar(40)
+  label              String    @db.VarChar(80)
+  model              String    @db.VarChar(120)
+  base_url           String?   @db.VarChar(500)
+  api_key_ciphertext String    @db.Text
+  api_key_iv         String    @db.VarChar(64)
+  api_key_tag        String    @db.VarChar(64)
+  api_key_last4      String    @db.VarChar(8)
+  is_default         Boolean   @default(false)
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+  deleted_at         DateTime? @db.Timestamptz(6)
+
+  user user @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, label])
+  @@index([user_id, deleted_at])
+}
+
+/// Uso por ejecución para cuotas, coste y observabilidad. No guarda prompts
+/// ni contenido del usuario.
+model ai_usage_events {
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  user_id       String   @db.VarChar(255)
+  run_id        String   @db.VarChar(64)
+  provider      String   @db.VarChar(40)
+  model         String   @db.VarChar(120)
+  input_tokens  Int      @default(0)
+  output_tokens Int      @default(0)
+  total_tokens  Int      @default(0)
+  tool_calls    Int      @default(0)
+  latency_ms    Int      @default(0)
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  user user @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, created_at])
+  @@index([provider, model, created_at])
 }
