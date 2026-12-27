@@ -17,7 +17,9 @@ export type ApiScope =
   | 'customers:write'
   | 'stores:read'
   | 'stores:write'
-  | 'profile:read';
+  | 'profile:read'
+  | 'ai:read'
+  | 'ai:write';
 
 export type ApiScopeDefinition = {
   value: ApiScope;
@@ -162,6 +164,23 @@ export const API_SCOPE_GROUPS: ApiScopeGroup[] = [
         value: 'profile:read',
         label: 'Leer perfil',
         description: 'Consultar nombre, usuario y datos básicos.',
+      },
+    ],
+  },
+  {
+    id: 'ai',
+    label: 'Malet AI',
+    description: 'Chat con el agente y conexiones de proveedores.',
+    scopes: [
+      {
+        value: 'ai:read',
+        label: 'Leer AI',
+        description: 'Consultar modelos y conexiones configuradas.',
+      },
+      {
+        value: 'ai:write',
+        label: 'Usar AI',
+        description: 'Enviar mensajes al agente y gestionar conexiones.',
       },
     ],
   },

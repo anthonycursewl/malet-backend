@@ -87,6 +87,13 @@ export class SubscriptionsController {
     return { data: subscriptions.map(toSubscriptionView) };
   }
 
+  /** Conteos y gasto mensual/anual normalizado de las suscripciones activas. */
+  @Get('summary')
+  @AllowScopes('subscriptions:read')
+  async summary(@CurrentUser() user: { userId: string }) {
+    return this.subscriptionsUseCase.summary(user.userId);
+  }
+
   /** Activas, con renovación automática y cobro entre hoy y hoy+`days`. */
   @Get('upcoming')
   @AllowScopes('subscriptions:read')

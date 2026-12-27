@@ -41,6 +41,10 @@ import {
   SubscriptionUpdateInput,
 } from '../domain/entities/subscription.entity';
 import {
+  buildSubscriptionSummary,
+  SubscriptionSummary,
+} from '../domain/subscription-summary';
+import {
   SUBSCRIPTION_REPOSITORY_PORT,
   SubscriptionRepository,
 } from '../domain/ports/out/subscription.repository';
@@ -130,6 +134,14 @@ export class SubscriptionsService implements SubscriptionsUseCase {
 
   async listDeleted(user_id: string): Promise<Subscription[]> {
     return this.subscriptionRepository.findDeleted(user_id);
+  }
+
+  async summary(user_id: string): Promise<SubscriptionSummary> {
+    const subscriptions = await this.subscriptionRepository.findMany({
+      user_id,
+    });
+
+    return buildSubscriptionSummary(subscriptions);
   }
 
   async upcoming(

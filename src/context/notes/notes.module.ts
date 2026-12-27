@@ -96,5 +96,6 @@ import { NoteRiskGuard } from './infrastructure/adapters/guards/note-risk.guard'
     NoteAnalyticsScheduler,
     NoteTrashScheduler,
   ],
+  exports: [NOTES_USECASE],
 })
 export class NotesModule {}

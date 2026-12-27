@@ -4,7 +4,7 @@ Backend Application for the **Malet** platform, built with [NestJS](https://nest
 
 ## 🚀 Overview
 
-This repository contains the server-side logic for the Malet platform. It is a robust, scalable backend handling user identities, financial wallets, task management (Taskiti), store sales, credit tracking, and integrations with external systems like Garzon.
+This repository contains the server-side logic for the Malet platform. It is a robust, scalable backend handling user identities, financial wallets, task management (Taskiti), store sales, credit tracking, the Malet AI agent (BYOK providers, conversations, streaming runs and approvals), and integrations with external systems like Garzon.
 
 The architecture follows **Domain-Driven Design (DDD)** principles, organizing the codebase into distinct Bounded Contexts to ensure maintainability and scalability.
 
@@ -33,19 +33,20 @@ The source code is structured around functional domains located in `src/context/
 *   **`credit`**: Accounts receivable/payable with a monthly calendar and wallet settlement.
 *   **`modules`**: Opt-in module activation per user (`user_modules`); the feature gate used by optional modules.
 *   **`updater`**: Desktop app updater (manifest + release upload).
+*   **`ai`**: Malet AI agent harness: multi-provider BYOK, tools, approvals, conversations, feedback and SSE runs. See `src/context/ai/README.md`.
 *   **`garzon`**: Adapters for integration with the external "Garzon" system.
 
 ### 🗺️ Roadmap / planificados
 
 Los siguientes dominios están previstos pero aún no tienen implementación en `src/context/`:
 
-*   `communities`, `feed`, `messaging`, `ai-chat`, `onboarding`, `integrations`
+*   `communities`, `feed`, `messaging`, `onboarding`, `integrations`
 
 ## ⚙️ Prerequisites
 
 Before running the project, ensure you have the following installed:
 
-*   **Node.js** (v18 or higher)
+*   **Node.js** (v22, igual que la imagen Docker)
 *   **npm** (or pnpm/yarn)
 *   **PostgreSQL** (running locally or accessible via URL)
 *   **Redis** (optional for dev, required for WebSocket scaling)
@@ -77,7 +78,7 @@ Before running the project, ensure you have the following installed:
     *   **Redis**: `REDIS_HOST`, `REDIS_PORT`, etc.
     *   **AWS S3**: Credentials for file storage (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, etc.).
     *   **Security**: `JWT_SECRET` for token signing.
-    *   **Keys**: `GEMINI_API_KEY` for AI features, `TOKEN_ENCRYPTION_KEY` for secure storage.
+    *   **AI**: `TOKEN_ENCRYPTION_KEY` (32+ chars, encrypts BYOK keys) and the optional `AI_*` / provider fallback keys (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`). See `.env.example` and `src/context/ai/README.md`.
 
 ## 🗄️ Database Setup
 
@@ -87,8 +88,11 @@ Use Prisma to initialize your database schema:
 # Generate Prisma Client (run this after every schema change)
 npx prisma generate
 
-# Run database migrations
+# Run database migrations (development)
 npx prisma migrate dev
+
+# Apply pending migrations in production (the Docker image does this on start)
+npx prisma migrate deploy
 ```
 
 ## ▶️ Running the Application
@@ -125,6 +129,7 @@ npm run test:e2e
     *   `taskiti-api-contract.md` — task app (auth, tasks, sync, analytics).
     *   `sales-api-contract.md` — store notebook (stores, products, payment methods, sales, reports, receipts, invites).
     *   `credit-api-contract.md` — accounts receivable/payable and calendar.
+*   **Malet AI harness** (providers, endpoints, migrations and tests): `src/context/ai/README.md`.
 *   **Wallet / shared accounts**: see `.api-usage-guide.md`.
 
 ## 📄 License

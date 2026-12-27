@@ -25,6 +25,7 @@ import { ModulesModule } from './context/modules/modules.module';
 import { NotesModule } from './context/notes/notes.module';
 import { SubscriptionsModule } from './context/subscriptions/subscriptions.module';
 import { ApiTokensModule } from './context/api-tokens/api-tokens.module';
+import { AiModule } from './context/ai/ai.module';
 import { ApiTokenGuard } from './auth/guards/api-token.guard';
 
 @Module({
@@ -101,6 +102,7 @@ import { ApiTokenGuard } from './auth/guards/api-token.guard';
     NotesModule,
     SubscriptionsModule,
     ApiTokensModule,
+    AiModule,
   ],
   providers: [
     {
