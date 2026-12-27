@@ -53,6 +53,7 @@ model user {
   ai_run_messages           ai_run_messages[]
   ai_approvals              ai_approvals[]
   ai_conversations          ai_conversations[]
+  ai_feedback               ai_feedback[]
 
   @@index([deleted_at])
 }
@@ -912,7 +913,7 @@ model ip_blocks {
 model ai_provider_configs {
   id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   user_id            String    @db.VarChar(255)
-  /// openai | gemini | anthropic | openrouter | opencode | groq | ollama | openai-compatible
+  /// openai | gemini | anthropic | openrouter | opencode | opencode-go | groq | ollama | openai-compatible
   provider           String    @db.VarChar(40)
   /// openai | anthropic
   api_format         String    @default("openai") @db.VarChar(16)
@@ -1018,6 +1019,7 @@ model ai_runs {
   conversation ai_conversations? @relation(fields: [conversation_id], references: [id], onDelete: SetNull)
   messages     ai_run_messages[]
   approvals    ai_approvals[]
+  feedback     ai_feedback[]
 
   @@index([user_id, created_at])
   @@index([user_id, status])
@@ -1075,4 +1077,25 @@ model ai_approvals {
   @@unique([run_id, tool_call_id])
   @@index([user_id, status])
   @@index([run_id, status])
+}
+
+/// Feedback explAcito del usuario (like/dislike) sobre una respuesta del
+/// agente. Se identifica por `message_id` (estable por respuesta) y, cuando
+/// existe, se vincula a la corrida que la produjo.
+model ai_feedback {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  user_id    String   @db.VarChar(255)
+  run_id     String?  @db.Uuid
+  message_id String   @db.VarChar(128)
+  /// like | dislike
+  type       String   @db.VarChar(16)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  user user     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  run  ai_runs? @relation(fields: [run_id], references: [id], onDelete: SetNull)
+
+  @@unique([user_id, message_id])
+  @@index([user_id, run_id])
+  @@index([run_id])
 }

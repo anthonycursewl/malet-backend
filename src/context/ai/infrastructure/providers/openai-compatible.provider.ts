@@ -16,6 +16,11 @@ import {
   parseJsonObject,
   requestProviderJson,
 } from 'src/context/ai/infrastructure/providers/provider-http';
+import {
+  openCodeHeaders,
+  providerModelsUrl,
+} from 'src/context/ai/infrastructure/providers/opencode';
+import { modelCapabilities } from 'src/context/ai/infrastructure/providers/model-capabilities';
 
 function normalizeBaseUrl(value: string): string {
   return value.replace(/\/+$/, '');
@@ -115,7 +120,12 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       ...this.cachePayload(request),
     };
 
-    const data = await this.post('/chat/completions', payload, request.signal);
+    const data = await this.post(
+      '/chat/completions',
+      payload,
+      request.signal,
+      request.cache?.sessionId ?? request.cache?.key,
+    );
     const choice = data?.choices?.[0];
     const message = choice?.message ?? {};
     const toolCalls: AiToolCall[] = (message.tool_calls ?? [])
@@ -168,13 +178,20 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     const data = await this.getModels();
     const models = Array.isArray(data?.data) ? data.data : [];
     return models
+      .filter((model: any) => !model?.type || model.type === 'chat')
       .map((model: any) => ({
         id: String(model?.id ?? ''),
-        name: model?.name ? String(model.name) : undefined,
-        contextWindow: model?.context_length
-          ? Number(model.context_length)
-          : undefined,
-        supportsTools: true,
+        name:
+          model?.name || model?.display_name
+            ? String(model.name ?? model.display_name)
+            : undefined,
+        contextWindow:
+          numberOrUndefined(model?.context_length) ??
+          numberOrUndefined(model?.limit?.context),
+        maxOutputTokens:
+          numberOrUndefined(model?.limit?.output) ??
+          numberOrUndefined(model?.top_provider?.max_completion_tokens),
+        ...modelCapabilities(model),
       }))
       .filter((model: AiModelInfo) => model.id.length > 0);
   }
@@ -224,21 +241,18 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     });
   }
 
-  private headers(): Record<string, string> {
+  private headers(sessionId?: string): Record<string, string> {
     return {
       Authorization: `Bearer ${this.config.apiKey}`,
       'X-Title': 'Malet',
+      ...openCodeHeaders(this.kind, sessionId),
       ...this.config.headers,
     };
   }
 
   private async getModels(): Promise<any> {
-    const url =
-      this.config.kind === 'opencode'
-        ? 'https://opencode.ai/inference/v1/models'
-        : `${normalizeBaseUrl(this.config.baseUrl)}/models`;
     return requestProviderJson({
-      url,
+      url: providerModelsUrl(this.kind, this.config.baseUrl),
       headers: this.headers(),
       timeoutMs: this.config.timeoutMs,
     });
@@ -248,12 +262,13 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     path: string,
     body: unknown,
     signal?: AbortSignal,
+    sessionId?: string,
   ): Promise<any> {
     return requestProviderJson({
       url: `${normalizeBaseUrl(this.config.baseUrl)}${path}`,
       method: 'POST',
       body,
-      headers: this.headers(),
+      headers: this.headers(sessionId),
       signal,
       timeoutMs: this.config.timeoutMs,
     });

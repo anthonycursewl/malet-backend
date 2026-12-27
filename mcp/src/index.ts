@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import { MaletApiError, MaletClient } from './client.js'
+import { MaletApiError, MaletClient } from './client/index.js'
 import { loadConfig, log } from './config.js'
-import { createMaletServer } from './server.js'
+import { createMaletServer } from './server/create-server.js'
 
 async function main(): Promise<void> {
   const config = loadConfig()

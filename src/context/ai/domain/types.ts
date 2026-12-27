@@ -7,6 +7,7 @@ export const AI_PROVIDER_KINDS = [
   'anthropic',
   'openrouter',
   'opencode',
+  'opencode-go',
   'groq',
   'ollama',
   'custom',
@@ -78,7 +79,10 @@ export interface AiModelInfo {
   id: string;
   name?: string;
   contextWindow?: number;
+  maxOutputTokens?: number;
   supportsTools?: boolean;
+  reasoning?: boolean;
+  vision?: boolean;
 }
 
 export interface AiToolSchema {

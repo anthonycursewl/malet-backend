@@ -110,6 +110,7 @@ se filtran por `user_id`; borrar una conversación conserva sus corridas con
 - `POST /ai/runs` acepta `conversationId`; la corrida queda vinculada y se actualiza `last_message_at`. Si el título sigue siendo el default, se deriva del primer mensaje del usuario. La conexión/modelo de la conversación se usan como defaults cuando el request no los envía.
 - `GET /ai/conversations/:id` devuelve `conversation`, `runs` (con sus mensajes) y `messages` aplanados en orden para reconstruir la UI.
 - El cliente sigue enviando el historial en `messages`; la conversación es el agrupador persistente y la sesión estable de caché.
+- `POST /ai/feedback` guarda like/dislike por usuario y respuesta (`message_id`), con `run_id` opcional para vincularlo a la corrida.
 
 ## Añadir una tool
 
@@ -151,11 +152,12 @@ El adapter `OpenAiCompatibleProvider` cubre el formato **OpenAI Chat Completions
 | Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | — |
 | Anthropic | compatibilidad | `https://api.anthropic.com/v1` |
 | OpenRouter | `https://openrouter.ai/api/v1` | `https://openrouter.ai/api/v1` |
-| OpenCode | `https://opencode.ai/inference/openai/v1` | `https://opencode.ai/inference/anthropic/v1` |
+| OpenCode API | `https://opencode.ai/inference/openai/v1` | `https://opencode.ai/inference/anthropic/v1` |
+| OpenCode Go | `https://opencode.ai/inference/go/openai/v1` | `https://opencode.ai/inference/go/anthropic/v1` |
 | Groq | `https://api.groq.com/openai/v1` | — |
 | Ollama | `http://localhost:11434/v1` | — |
 
-Cada conexión guarda `api_format` (`openai` o `anthropic`). El catálogo define qué formatos acepta cada proveedor y la UI solo muestra esos.
+El catálogo de modelos de OpenCode API se consulta en `https://opencode.ai/inference/v1/models` y se cobra contra el saldo del workspace. OpenCode Go es una conexión separada (`provider: "opencode-go"`), consulta `https://opencode.ai/inference/go/v1/models`, usa la allowance de la suscripción y envía `x-opencode-session` estable por conversación.
 
 Para un proveedor con protocolo distinto:
 
@@ -210,6 +212,7 @@ GET    /ai/runs/:id                   # estado + mensajes + aprobaciones pendien
 GET    /ai/runs/:id/events            # replay + tail SSE
 POST   /ai/runs/:id/approvals/:approvalId  # aprobar o rechazar
 POST   /ai/runs/:id/cancel            # cancelar
+POST   /ai/feedback                   # like/dislike de una respuesta
 GET    /ai/conversations              # listar (incluye ?includeArchived=true)
 POST   /ai/conversations              # crear conversación
 GET    /ai/conversations/:id          # conversación + runs + mensajes
@@ -238,9 +241,11 @@ Modelos Prisma añadidos:
 - `ai_run_messages`: transcrito ordenado (system/user/assistant/tool) para reanudar.
 - `ai_approvals`: payload de la tool, decisión, resultado y timestamps.
 - `ai_conversations`: agrupador de corridas con título, conexión/modelo, `last_message_at` y `archived_at`.
+- `ai_feedback`: like/dislike del usuario por mensaje/respuesta y corrida.
 
 Migraciones aditivas: `20261209120000_ai_harness`, `20261209130000_ai_api_format`,
-`20261209140000_ai_runs_approvals` y `20261209150000_ai_cache_conversations`.
+`20261209140000_ai_runs_approvals`, `20261209150000_ai_cache_conversations` y
+`20261217120000_ai_feedback`.
 No tocan tablas existentes. Para aplicarlas:
 
 ```bash
@@ -255,7 +260,7 @@ npx prisma migrate dev
 npx jest src/context/ai --runInBand
 ```
 
-Cubren el loop del harness (tool calls, unknown tool, aprobación, max steps), streaming y persistencia, pausa/reanudación, rechazo, cancelación, el controller SSE, el wiring del módulo, el registro de tools, el cifrado, la política de URLs, los campos de caché en payloads y parsing de uso, la estabilidad del prefijo, el CRUD de conversaciones, aislamiento por usuario, agrupación de corridas y actualización de títulos.
+Cubren el loop del harness (tool calls, unknown tool, aprobación, max steps), streaming y persistencia, pausa/reanudación, rechazo, cancelación, el controller SSE, el wiring del módulo, el registro de tools, el cifrado, la política de URLs, los campos de caché en payloads y parsing de uso, la estabilidad del prefijo, el CRUD de conversaciones, aislamiento por usuario, agrupación de corridas, actualización de títulos, feedback (validación, ownership del run y upsert por usuario/mensaje) y extracción de capacidades de modelos para proveedores OpenAI-compatible y Anthropic.
 
 ## Siguientes pasos
 

@@ -199,6 +199,10 @@ export class Subscription {
     return this.amount;
   }
 
+  getCurrency(): string {
+    return this.currency;
+  }
+
   getBillingCycle(): BillingCycle {
     return this.billing_cycle;
   }

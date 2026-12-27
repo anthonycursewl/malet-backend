@@ -101,9 +101,15 @@ export function toAiError(
     `Proveedor de IA respondió ${status}`;
 
   if (status === 401 || status === 403) {
+    const detail =
+      typeof message === 'string' &&
+      message.trim() &&
+      !message.startsWith('Proveedor de IA')
+        ? `: ${message}`
+        : '';
     return new AiError(
       'AI_AUTH_FAILED',
-      'La API key del proveedor no es válida o no tiene permisos.',
+      `La API key del proveedor no es válida o no tiene permisos${detail}.`,
     );
   }
   if (status === 429) {

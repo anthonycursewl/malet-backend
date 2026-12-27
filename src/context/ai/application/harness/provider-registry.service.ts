@@ -28,7 +28,7 @@ export const AI_PROVIDER_CATALOG: AiProviderCatalogItem[] = [
   {
     kind: 'openai',
     label: 'OpenAI',
-    description: 'Modelos GPT con tool calling.',
+    description: 'Modelos GPT de OpenAI.',
     formats: ['openai'],
     defaultFormat: 'openai',
     baseUrls: { openai: 'https://api.openai.com/v1' },
@@ -91,9 +91,9 @@ export const AI_PROVIDER_CATALOG: AiProviderCatalogItem[] = [
   },
   {
     kind: 'opencode',
-    label: 'OpenCode',
+    label: 'OpenCode API',
     description:
-      'OpenCode Console (Zen): GPT, Claude, Gemini, DeepSeek, Kimi y más.',
+      'OpenCode Models: se factura contra el saldo del workspace, no contra la suscripción Go.',
     formats: ['openai', 'anthropic'],
     defaultFormat: 'openai',
     baseUrls: {
@@ -107,6 +107,26 @@ export const AI_PROVIDER_CATALOG: AiProviderCatalogItem[] = [
       anthropic: 'claude-sonnet-4-6',
     },
     docsUrl: 'https://opencode.ai/console',
+    supportsTools: true,
+  },
+  {
+    kind: 'opencode-go',
+    label: 'OpenCode Go',
+    description:
+      'Suscripción OpenCode Go/Plus/Teams: usa la allowance mensual incluida.',
+    formats: ['openai', 'anthropic'],
+    defaultFormat: 'openai',
+    baseUrls: {
+      openai: 'https://opencode.ai/inference/go/openai/v1',
+      anthropic: 'https://opencode.ai/inference/go/anthropic/v1',
+    },
+    defaultBaseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    defaultModel: 'glm-5.3-flash',
+    defaultModels: {
+      openai: 'glm-5.3-flash',
+      anthropic: 'claude-haiku-5-5',
+    },
+    docsUrl: 'https://opencode.ai/console/go',
     supportsTools: true,
   },
   {

@@ -28,9 +28,11 @@ Scopes disponibles:
 
 ```sh
 cd mcp
-npm install
+npm ci
 npm run build
 ```
+
+> Si el editor o TypeScript marca `Cannot find module '@modelcontextprotocol/sdk/server/mcp.js'`, faltan las dependencias del paquete `mcp`: ejecuta `npm ci` dentro de `mcp/`.
 
 ## 3. Variables de entorno
 
@@ -124,6 +126,26 @@ Según los scopes:
 ### Perfil
 
 - `profile_me`: usuario y scopes del token actual.
+
+## Estructura del código
+
+```txt
+src/
+├─ index.ts                # Arranque y transporte stdio
+├─ config.ts               # Variables de entorno y logs a stderr
+├─ client/
+│  ├─ http.ts              # Cliente HTTP base y MaletApiError
+│  ├─ types.ts             # Contratos de la API
+│  ├─ malet-client.ts      # Composición de recursos por dominio
+│  └─ resources/           # notes, accounts, transactions, sales, profile
+└─ server/
+   ├─ create-server.ts     # Creación del McpServer y wiring
+   ├─ scopes.ts            # Resolución de scopes del token
+   ├─ tool-kit.ts          # ToolResult, ok/fail, wrapper y anotaciones
+   └─ tools/               # Módulos de herramientas por dominio y scope
+```
+
+Cada módulo de `server/tools` declara su scope y registra solo sus herramientas; `create-server.ts` no conoce los detalles de cada tool.
 
 ## Seguridad
 

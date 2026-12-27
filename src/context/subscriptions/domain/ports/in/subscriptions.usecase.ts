@@ -1,5 +1,6 @@
 import { Subscription } from '../../entities/subscription.entity';
 import { SubscriptionListFilter } from '../../constants';
+import { SubscriptionSummary } from '../../subscription-summary';
 import { CreateSubscriptionDto } from '../../../application/dtos/create-subscription.dto';
 import { UpdateSubscriptionDto } from '../../../application/dtos/update-subscription.dto';
 
@@ -22,6 +23,7 @@ export interface SubscriptionsUseCase {
     status?: SubscriptionListFilter,
   ): Promise<Subscription[]>;
   listDeleted(user_id: string): Promise<Subscription[]>;
+  summary(user_id: string): Promise<SubscriptionSummary>;
   upcoming(user_id: string, days?: number): Promise<UpcomingSubscription[]>;
   getById(
     user_id: string,

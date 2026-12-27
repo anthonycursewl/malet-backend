@@ -129,6 +129,21 @@ export class AiApprovalDecisionDto {
   reason?: string;
 }
 
+export class AiFeedbackDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  message_id: string;
+
+  @IsIn(['like', 'dislike'])
+  type: 'like' | 'dislike';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  run_id?: string;
+}
+
 export class AiConnectProviderDto {
   @IsString()
   @MaxLength(40)
